@@ -1,6 +1,22 @@
 # Godot 4.2+ specific ignores
 ~*.dll
 
+# Downloaded test addon (installed by `make deps`)
+addons/gut/
+
+# Python tooling
+venv/
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+
+# Local build output
+build/
+builds/
+build_info.json
+
 # Godot 4+ specific ignores
 .godot/
 .nomedia
@@ -21,5 +37,34 @@ mono_crash.*.json
 
 # Export outputs
 *.exe
+*.pck
+*.x86_64
+*.zip
+*.apk
+*.ipa
+*.app
+
+# Editor and local tool configs
+.vscode/
+opencode.json
+opencode.jsonc
+
+# Secrets / credentials (devsecops)
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials*.cfg
+export_credentials.cfg
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck

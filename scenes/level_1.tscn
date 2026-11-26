@@ -1,0 +1,6 @@
+[gd_scene load_steps=1 format=3]
+
+[node name="Level1" type="Node3D"]
+
+[node name="Floor" type="CSGBox3D" parent="."]
+size = Vector3(20, 1, 20)
