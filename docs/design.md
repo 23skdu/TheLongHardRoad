@@ -12,9 +12,12 @@ not why you were condemned. All that remains is a stubborn refusal to stay
 dead.
 
 Hell, it turns out, is built like a maze. Each maze ends with a **boss**, and
-each boss holds one piece of the body you lost. To become whole again — and to
-find out who you were — you must fight through the fire, reclaim yourself piece
-by piece, and face whatever waits at the very end.
+each boss holds one piece of what you lost. To become whole again — and to
+find out who you were — you must fight through the fire, reclaim yourself
+piece by piece, and face whatever waits at the very end.
+
+Only after 666 levels (three sets of six) are you ready to walk **the long
+hard road out of Hell**.
 
 ## 2. Setting and Atmosphere
 
@@ -32,9 +35,11 @@ by piece, and face whatever waits at the very end.
 ## 3. Player
 
 - **Starting state:** Ghost spirit. No body parts. The player can move and
-  interact but is incomplete; as parts are reclaimed, movement, combat, and
-  survivability improve.
-- **Progression (body reclamation):** Over the course of the game the player
+  interact but is incomplete.
+- **Ghost combat:** At the start the player fights only with **ghost arms and
+  ghost legs** — weak punches and kicks. As real body parts are reclaimed,
+  those real limbs replace the ghost ones and **do more damage**.
+- **Progression (body reclamation):** Over the first set the player
   recovers, in order:
   1. Left leg
   2. Right leg
@@ -46,20 +51,41 @@ by piece, and face whatever waits at the very end.
   throughout the mazes slowly reconstruct their identity and the reason they
   were sent to Hell.
 
-## 4. Campaign Structure
+## 4. Campaign Structure (666)
 
 - **3 sets of 6 levels** (18 levels total).
 - Each set escalates in difficulty, enemy variety, and maze complexity.
 - **Each level is a maze** that ends with a boss fight.
-- **Defeating the boss grants one body part**, advancing the reclamation
-  sequence.
-- The 6th level of a set culminates in a **final boss** for that set, after
-  which the player reclaims their head and the set concludes.
+- **Defeating the boss grants one reward**, advancing the progression.
 
-### Body-Part-to-Level Mapping (per set)
+### Set 1 — Reclaiming the Body (Levels 1-6)
+
+The ghost becomes whole. Each boss yields one body part (see section 3).
+
+### Set 2 — Remembering and Arming (Levels 7-12)
+
+The player begins to remember who they were. Each boss yields one piece of
+equipment, in order:
+
+1. Short gladius sword
+2. Shield
+3. Helmet
+4. Breastplate
+5. Greaves
+6. Boots
+
+On the 12th level the **big boss** is defeated and the player claims their
+**magic spear**, the capstone weapon of the second set.
+
+### Set 3 — The Long Hard Road (Levels 13-18)
+
+Fully embodied and armed, the player is ready to journey the long hard road
+out of Hell. Final trials and the ultimate ascent.
+
+### Body-Part-to-Level Mapping (Set 1)
 
 | Level | Reclaimed Part | Gameplay Impact |
-| ------- | ---------------- | ----------------- |
+| ----- | -------------- | --------------- |
 | 1 | Left leg | Mobility begins; basic movement unlocked |
 | 2 | Right leg | Full movement speed and sprinting |
 | 3 | Left arm | First weapon / left-hand ability |
@@ -67,13 +93,24 @@ by piece, and face whatever waits at the very end.
 | 5 | Torso (body) | Increased health and armor capacity |
 | 6 | Head (final boss) | Full identity restored; set complete |
 
+### Equipment-to-Level Mapping (Set 2)
+
+| Level | Equipment | Gameplay Impact |
+| ----- | --------- | --------------- |
+| 7 | Short gladius sword | Melee damage and reach |
+| 8 | Shield | Block and parry |
+| 9 | Helmet | Head protection |
+| 10 | Breastplate | Torso armor |
+| 11 | Greaves | Leg armor |
+| 12 | Boots + magic spear (big boss) | Mobility + ultimate weapon |
+
 ## 5. Core Gameplay Loop
 
 1. Enter a maze of flame-and-skull corridors.
 2. Explore, fight lesser demons, and discover clues.
 3. Reach the boss arena at the maze's end.
 4. Defeat the boss.
-5. Reclaim the body part; receive a clue about your identity.
+5. Reclaim the body part or equipment; receive a clue about your identity.
 6. Advance to the next maze.
 
 ## 6. Combat
@@ -83,6 +120,7 @@ by piece, and face whatever waits at the very end.
 - Weapons and abilities are tied to the arms the player has reclaimed, so the
   arsenal grows with progression.
 - Enemies are demonic inhabitants of Hell, themed to the flame/skull aesthetic.
+- Damage scales with real reclaimed limbs replacing ghost limbs.
 
 ## 7. Clues and Lore
 

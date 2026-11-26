@@ -11,6 +11,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 - [x] Update `.gitignore` for Godot, Python, builds, secrets, and local config.
 - [x] Add CI workflow (`.github/workflows/ci.yml`) running `make check`.
 - [x] Add pre-commit hook (`.githooks/pre-commit`) invoking `make check`.
+- [x] Pre-commit hook enforces 100% unit test coverage gate (`make check`).
 - [ ] Add `CODEOWNERS` and branch protection rules.
 - [ ] Configure secret scanning and dependency auditing in CI.
 - [ ] Add SAST (static application security testing) step to CI.
@@ -32,14 +33,17 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Add unit tests for movement vector math.
   - [ ] Add unit tests for game state transitions.
 
-## Milestone 2 — Body Reclamation System
+## Milestone 2 — Ghost Combat and Body Reclamation
 
 - [ ] Implement `GameManager` body-part tracking (done: skeleton).
+- [ ] Implement ghost combat: punches and kicks with ghost arms/legs.
+- [ ] Scale damage as real limbs are reclaimed (real limbs do more damage).
 - [ ] Gate movement/combat/health on reclaimed parts.
 - [ ] Implement part pickup flow on boss defeat.
 - [ ] Persist reclamation state across levels.
 - Subtasks:
   - [x] Unit tests for `GameManager` (reclaim, advance, clues).
+  - [ ] Unit tests for damage scaling by reclaimed limb.
   - [ ] Integration test: defeating boss grants part.
   - [ ] Save/load reclamation state.
 
@@ -47,7 +51,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 
 - [ ] Implement hitscan weapons (pistol, shotgun, chaingun).
 - [ ] Implement projectile weapons (rocket, plasma).
-- [ ] Implement weapon switching (gated by reclaimed arms).
+- [ ] Implement weapon switching (gated by reclaimed arms and equipment).
 - [ ] Implement ammo and reload system.
 - [ ] Implement damage, health, and armor.
 - [ ] Implement enemy AI (pathfinding, attack patterns).
@@ -57,9 +61,9 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Unit tests for ammo accounting.
   - [ ] Fuzz tests for combat math.
 
-## Milestone 4 — Levels and Mazes
+## Milestone 4 — Set 1 Levels and Mazes (Body Reclamation)
 
-- [ ] Build 18 maze levels (3 sets × 6).
+- [ ] Build 6 maze levels for Set 1.
 - [ ] Implement maze generation/loading system.
 - [ ] Implement level transitions and checkpoints.
 - [ ] Place clues and environmental storytelling.
@@ -68,17 +72,52 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Level validation tooling (collision, reachability).
   - [ ] Playtest telemetry collection.
 
-## Milestone 5 — Bosses
+## Milestone 5 — Set 1 Bosses
 
-- [ ] Design and implement 18 bosses (one per level).
+- [ ] Design and implement 6 bosses (one per level).
 - [ ] Boss phases and attack patterns.
 - [ ] Boss defeat triggers body-part reclamation and clue reveal.
-- [ ] Final boss of set 3 (ultimate confrontation).
 - Subtasks:
   - [ ] Unit tests for boss state machines.
-  - [ ] Balance pass per set.
+  - [ ] Balance pass for Set 1.
 
-## Milestone 6 — Clues, Lore, and Memory
+## Milestone 6 — Set 2: Memory and Equipment (Levels 7-12)
+
+- [ ] Implement memory/identity system (clues unlock memory fragments).
+- [ ] Implement equipment inventory and slots.
+- [ ] Equipment pickups per level:
+  - [ ] Level 7: short gladius sword.
+  - [ ] Level 8: shield.
+  - [ ] Level 9: helmet.
+  - [ ] Level 10: breastplate.
+  - [ ] Level 11: greaves.
+  - [ ] Level 12: boots.
+- [ ] Implement equipment stat modifiers (armor, damage, block).
+- [ ] Big boss at level 12 drops the magic spear.
+- Subtasks:
+  - [ ] Unit tests for equipment equip/unequip.
+  - [ ] Unit tests for armor damage reduction.
+  - [ ] Integration test: level 12 boss grants magic spear.
+
+## Milestone 7 — Magic Spear and Set 2 Bosses
+
+- [ ] Design and implement 6 Set 2 bosses.
+- [ ] Magic spear weapon mechanics (ultimate weapon).
+- [ ] Boss defeat triggers equipment grant and clue reveal.
+- Subtasks:
+  - [ ] Unit tests for magic spear damage/abilities.
+  - [ ] Balance pass for Set 2.
+
+## Milestone 8 — Set 3: The Long Hard Road (Levels 13-18)
+
+- [ ] Build 6 final maze levels (ascension out of Hell).
+- [ ] Final trials combining all mechanics.
+- [ ] Implement ending sequence (escape from Hell).
+- Subtasks:
+  - [ ] Unit tests for end-game state.
+  - [ ] Final boss/ending content.
+
+## Milestone 9 — Clues, Lore, and Memory
 
 - [ ] Implement clue collection and storage.
 - [ ] Implement memory fragment UI (shown on part reclamation).
@@ -88,7 +127,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Unit tests for clue uniqueness.
   - [ ] Narrative review pass.
 
-## Milestone 7 — Visuals and Textures
+## Milestone 10 — Visuals and Textures
 
 - [ ] Create realistic 3D textures: flames, skulls, bone, obsidian.
 - [ ] Doom-style player view model and weapons.
@@ -99,7 +138,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Texture optimization and LOD.
   - [ ] Shader performance profiling.
 
-## Milestone 8 — Audio
+## Milestone 11 — Audio
 
 - [ ] Eerie ambient music tracks (per set and boss).
 - [ ] Combat SFX (weapons, enemies, impacts).
@@ -110,26 +149,26 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Audio accessibility options (volume sliders).
   - [ ] Unit tests for audio manager routing.
 
-## Milestone 9 — UI and HUD
+## Milestone 12 — UI and HUD
 
 - [ ] Main menu, pause menu, settings.
-- [ ] HUD: health, armor, ammo, body-part status, minimap.
+- [ ] HUD: health, armor, ammo, body-part status, equipment, minimap.
 - [ ] Clue/memory UI.
 - [ ] Death and victory screens.
 - Subtasks:
   - [ ] UI navigation tests.
   - [ ] Accessibility (colorblind, text scale).
 
-## Milestone 10 — Save System
+## Milestone 13 — Save System
 
-- [ ] Save/load game state (progress, parts, clues, settings).
+- [ ] Save/load game state (progress, parts, equipment, clues, settings).
 - [ ] Autosave at level start and checkpoints.
 - [ ] Multiple save slots.
 - Subtasks:
   - [ ] Unit tests for serialization.
   - [ ] Corruption handling and recovery.
 
-## Milestone 11 — Testing (100% Godot Unit Tests)
+## Milestone 14 — Testing (100% Godot Unit Tests)
 
 - [ ] GUT installed via `make deps`.
 - [ ] Unit tests for all core scripts (`tests/unit`).
@@ -138,11 +177,12 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 - [ ] Regression tests (`tests/regression`).
 - [ ] Python utility tests (`tests/python`) at 100% coverage.
 - [ ] Orphan guard in CI.
+- [ ] Pre-commit hook runs full verification (100% unit tests).
 - Subtasks:
   - [x] `make check` runs full verification gate.
   - [ ] Coverage gate enforced at 100%.
 
-## Milestone 12 — Build and Release
+## Milestone 15 — Build and Release
 
 - [ ] Web export with COOP/COEP (coi-serviceworker).
 - [ ] Linux, Windows, macOS exports.
@@ -153,7 +193,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
   - [ ] Export template automation in CI.
   - [ ] Smoke test exported builds.
 
-## Milestone 13 — Polish and Balance
+## Milestone 16 — Polish and Balance
 
 - [ ] Difficulty tuning across sets.
 - [ ] Performance profiling and optimization.
