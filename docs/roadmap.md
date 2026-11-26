@@ -38,12 +38,17 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 - [ ] Implement `GameManager` body-part tracking (done: skeleton).
 - [ ] Implement ghost combat: punches and kicks with ghost arms/legs.
 - [ ] Scale damage as real limbs are reclaimed (real limbs do more damage).
+- [ ] Implement ghost enemies (other ghosts) in Set 1 levels.
+- [ ] Implement coin drops from defeated ghosts (under the tongue).
+- [ ] Implement coin denominations: copper (common), silver (uncommon), gold (rare).
+- [ ] Implement coin wallet and persistence.
 - [ ] Gate movement/combat/health on reclaimed parts.
 - [ ] Implement part pickup flow on boss defeat.
 - [ ] Persist reclamation state across levels.
 - Subtasks:
   - [x] Unit tests for `GameManager` (reclaim, advance, clues).
   - [ ] Unit tests for damage scaling by reclaimed limb.
+  - [ ] Unit tests for coin wallet and denomination totals.
   - [ ] Integration test: defeating boss grants part.
   - [ ] Save/load reclamation state.
 

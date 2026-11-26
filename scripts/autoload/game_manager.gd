@@ -30,6 +30,14 @@ var current_set: int = 1
 var current_level: int = 1
 var clues: Array[String] = []
 
+# Coin economy (collected from defeated ghosts in Set 1).
+enum Coin {
+	COPPER = 1,
+	SILVER = 5,
+	GOLD = 25,
+}
+var coins: int = 0
+
 
 func _ready() -> void:
 	reset()
@@ -40,6 +48,15 @@ func reset() -> void:
 	current_set = 1
 	current_level = 1
 	clues.clear()
+	coins = 0
+
+
+func add_coin(denomination: Coin) -> void:
+	coins += int(denomination)
+
+
+func coin_count() -> int:
+	return coins
 
 
 func reclaim_part(part: BodyPart) -> void:

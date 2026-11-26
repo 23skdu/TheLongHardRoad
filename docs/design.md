@@ -62,6 +62,12 @@ hard road out of Hell**.
 
 The ghost becomes whole. Each boss yields one body part (see section 3).
 
+In Set 1 the player encounters only **other ghosts like themselves**. Defeating
+a ghost yields the coin hidden **under its tongue**, adding to the player's
+growing hoard. Most ghosts carry **copper** coins, some carry **silver**, and
+a rare few carry **gold**. Coins persist as currency for the rest of the
+game.
+
 ### Set 2 — Remembering and Arming (Levels 7-12)
 
 The player begins to remember who they were. Each boss yields one piece of
@@ -112,6 +118,13 @@ out of Hell. Final trials and the ultimate ascent.
 4. Defeat the boss.
 5. Reclaim the body part or equipment; receive a clue about your identity.
 6. Advance to the next maze.
+
+## 5.5 Currency and Economy
+
+- **Coins** are collected from defeated ghosts (Set 1) and other enemies.
+- **Denominations:** copper (common), silver (uncommon), gold (rare).
+- Coins are stored as a single total with denomination weighting.
+- Coins may be spent on upgrades, items, or passage in later sets.
 
 ## 6. Combat
 

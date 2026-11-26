@@ -64,3 +64,20 @@ func test_campaign_complete() -> void:
 	assert_false(gm.campaign_complete())
 	gm.current_set = 4
 	assert_true(gm.campaign_complete())
+
+func test_coins_start_zero() -> void:
+	assert_eq(gm.coin_count(), 0)
+
+func test_add_coin_copper() -> void:
+	gm.add_coin(gm.Coin.COPPER)
+	assert_eq(gm.coin_count(), 1)
+
+func test_add_coin_silver_and_gold() -> void:
+	gm.add_coin(gm.Coin.SILVER)
+	gm.add_coin(gm.Coin.GOLD)
+	assert_eq(gm.coin_count(), 30)
+
+func test_reset_clears_coins() -> void:
+	gm.add_coin(gm.Coin.GOLD)
+	gm.reset()
+	assert_eq(gm.coin_count(), 0)
