@@ -71,12 +71,14 @@ func test_save_and_load_file_roundtrip() -> void:
 	ss.set_setting("music_volume", 0.7)
 	ss.set_setting("colorblind", true)
 	ss.set_setting("text_scale", 1.25)
+	ss.set_setting("theme_song", "obsidian_march")
 	assert_true(ss.save_to_file(TEST_SETTINGS_PATH))
 	var other = load("res://scripts/gameplay/settings_store.gd").new()
 	assert_true(other.load_from_file(TEST_SETTINGS_PATH))
 	assert_almost_eq(float(other.get_setting("music_volume")), 0.7, 0.001)
 	assert_true(bool(other.get_setting("colorblind")))
 	assert_almost_eq(float(other.get_setting("text_scale")), 1.25, 0.001)
+	assert_eq(str(other.get_setting("theme_song")), "obsidian_march")
 
 	# Security: reject traversal/non-user paths and clamp out-of-range/NaN values.
 	var script = load("res://scripts/gameplay/settings_store.gd")

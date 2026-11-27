@@ -35,6 +35,84 @@ const SFX_NAMES: Array[String] = [
 	"victory",
 ]
 
+const THEME_ORDER: Array[String] = [
+	"embers_of_the_nameless",
+	"obsidian_march",
+	"forge_of_blood_iron",
+	"catacomb_requiem",
+	"wardens_wrath",
+	"seventh_cohort_hymn",
+	"the_long_hard_road",
+	"dawn_beyond_the_pit",
+]
+
+const THEME_SPECS: Dictionary = {
+	"embers_of_the_nameless": {
+		"title": "Embers of the Nameless",
+		"root": 46.25,
+		"steps": [92.50, 98.00, 110.00, 138.59, 110.00, 98.00, 92.50, 73.42],
+		"grit": 0.10,
+		"chime": 0.22,
+		"duration": 4.0,
+	},
+	"obsidian_march": {
+		"title": "Obsidian March",
+		"root": 73.42,
+		"steps": [73.42, 73.42, 87.31, 73.42, 110.00, 103.83, 87.31, 65.41],
+		"grit": 0.34,
+		"chime": 0.12,
+		"duration": 3.2,
+	},
+	"forge_of_blood_iron": {
+		"title": "Forge of Blood-Iron",
+		"root": 55.00,
+		"steps": [110.00, 130.81, 146.83, 164.81, 146.83, 130.81, 110.00, 98.00],
+		"grit": 0.24,
+		"chime": 0.26,
+		"duration": 3.6,
+	},
+	"catacomb_requiem": {
+		"title": "Catacomb Requiem",
+		"root": 65.41,
+		"steps": [130.81, 155.56, 196.00, 155.56, 123.47, 146.83, 196.00, 130.81],
+		"grit": 0.06,
+		"chime": 0.32,
+		"duration": 4.4,
+	},
+	"wardens_wrath": {
+		"title": "Warden's Wrath",
+		"root": 82.41,
+		"steps": [82.41, 87.31, 123.47, 82.41, 130.81, 123.47, 98.00, 87.31],
+		"grit": 0.42,
+		"chime": 0.14,
+		"duration": 2.8,
+	},
+	"seventh_cohort_hymn": {
+		"title": "Hymn of the Seventh Cohort",
+		"root": 49.00,
+		"steps": [98.00, 116.54, 146.83, 196.00, 174.61, 146.83, 116.54, 98.00],
+		"grit": 0.16,
+		"chime": 0.28,
+		"duration": 4.0,
+	},
+	"the_long_hard_road": {
+		"title": "The Long Hard Road",
+		"root": 61.74,
+		"steps": [123.47, 146.83, 185.00, 220.00, 196.00, 185.00, 146.83, 123.47],
+		"grit": 0.22,
+		"chime": 0.30,
+		"duration": 3.6,
+	},
+	"dawn_beyond_the_pit": {
+		"title": "Dawn Beyond the Pit",
+		"root": 73.42,
+		"steps": [146.83, 185.00, 220.00, 293.66, 246.94, 220.00, 185.00, 146.83],
+		"grit": 0.04,
+		"chime": 0.36,
+		"duration": 4.0,
+	},
+}
+
 var _cache: Dictionary = {}
 var _sine_lut: PackedFloat32Array = PackedFloat32Array()
 
@@ -72,6 +150,29 @@ func prewarm(set_number: int) -> int:
 		if get_sfx_stream(sfx) != null:
 			warmed += 1
 	return warmed
+
+
+static func available_theme_ids() -> Array[String]:
+	return THEME_ORDER.duplicate()
+
+
+static func get_theme_title(theme_id: String) -> String:
+	var key := theme_id.strip_edges().to_lower()
+	if not THEME_SPECS.has(key):
+		return str(THEME_SPECS[THEME_ORDER[0]]["title"])
+	return str((THEME_SPECS[key] as Dictionary)["title"])
+
+
+func get_theme_stream(theme_id: String) -> AudioStreamWAV:
+	var key := theme_id.strip_edges().to_lower()
+	if not THEME_SPECS.has(key):
+		key = THEME_ORDER[0]
+	var cache_key := "theme_" + key
+	if _cache.has(cache_key):
+		return _cache[cache_key]
+	var stream := _synth_theme(THEME_SPECS[key] as Dictionary)
+	_cache[cache_key] = stream
+	return stream
 
 
 func get_music_stream(set_number: int, is_boss: bool = false) -> AudioStreamWAV:
@@ -176,6 +277,50 @@ func _pack_sample(buf: PackedByteArray, idx: int, val: float) -> void:
 	var clamped := clampi(int(round(clampf(val, -1.0, 1.0) * 32767.0)), -32768, 32767)
 	buf[idx * 2] = clamped & 0xFF
 	buf[idx * 2 + 1] = (clamped >> 8) & 0xFF
+
+
+func _synth_theme(spec: Dictionary) -> AudioStreamWAV:
+	_ensure_lut()
+	var duration := clampf(float(spec.get("duration", 3.6)), 0.5, 6.0)
+	var count := maxi(1, int(duration * SAMPLE_RATE))
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var root := maxf(30.0, float(spec.get("root", 55.0)))
+	var steps: Array = spec.get("steps", [110.0, 130.81, 146.83, 164.81])
+	var n_steps := maxi(1, steps.size())
+	var grit := clampf(float(spec.get("grit", 0.15)), 0.0, 0.6)
+	var chime := clampf(float(spec.get("chime", 0.2)), 0.0, 0.6)
+	var samples_per_step := maxf(1.0, float(count) / float(n_steps))
+
+	var p_root := 0.0
+	var p_fifth := 0.0
+	var p_lead := 0.0
+	var p_chime := 0.0
+	var p_lfo := 0.0
+	var d_root := root * inv_sr
+	var d_fifth := (root * 1.498) * inv_sr
+	var d_lfo := (1.0 / duration) * inv_sr
+
+	for i in range(count):
+		var step_f := float(i) / samples_per_step
+		var step_idx := mini(n_steps - 1, int(step_f))
+		var step_pos := step_f - float(step_idx)
+		var note_freq := float(steps[step_idx])
+		var note_env := minf(1.0, step_pos * 10.0) * (1.0 - step_pos * 0.55)
+
+		p_lead += note_freq * inv_sr
+		p_chime += (note_freq * 2.0) * inv_sr
+		var pad := _lut_sin(p_root) * 0.36 + _lut_sin(p_fifth) * 0.20
+		var lead := _lut_sin(p_lead) * 0.30 * note_env
+		var sq := (1.0 if _lut_sin(p_lead) >= 0.0 else -1.0) * grit * 0.35 * note_env
+		var bell := _lut_sin(p_chime) * chime * 0.45 * (1.0 - step_pos) * (1.0 - step_pos)
+		var swell := 0.80 + 0.20 * _lut_sin(p_lfo)
+		_pack_sample(buf, i, (pad + lead + sq + bell) * swell * 0.65)
+		p_root += d_root
+		p_fifth += d_fifth
+		p_lfo += d_lfo
+	return _make_wav(buf, true)
 
 
 func _synth_drone(base_freq: float, duration: float, is_boss: bool) -> AudioStreamWAV:

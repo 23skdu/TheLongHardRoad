@@ -8,6 +8,7 @@ const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
 const BuildInfo := preload("res://scripts/gameplay/build_info.gd")
 const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
+const SoundBank := preload("res://scripts/audio/sound_bank.gd")
 
 @onready var start_button: Button = $StartButton
 
@@ -15,10 +16,15 @@ var continue_button: Button = null
 var settings_button: Button = null
 var settings_backdrop: ColorRect = null
 var settings_panel: PanelContainer = null
+var theme_bar: PanelContainer = null
+var prev_theme_button: Button = null
+var next_theme_button: Button = null
+var theme_label: Label = null
 var version_label: Label = null
 var music_slider: HSlider = null
 var sfx_slider: HSlider = null
 var colorblind_check: CheckButton = null
+var active_theme_id: String = SoundBank.THEME_ORDER[0]
 
 
 func _ready() -> void:
@@ -26,6 +32,7 @@ func _ready() -> void:
 	_build_extra_controls()
 	_refresh_version_label()
 	_refresh_continue_state()
+	_init_menu_theme()
 
 
 func _make_panel_style() -> StyleBoxFlat:
@@ -47,6 +54,7 @@ func _build_extra_controls() -> void:
 		settings_button = get_node_or_null("SettingsButton") as Button
 		settings_backdrop = get_node_or_null("SettingsBackdrop") as ColorRect
 		settings_panel = get_node_or_null("MenuSettingsPanel") as PanelContainer
+		theme_bar = get_node_or_null("ThemeBar") as PanelContainer
 		return
 
 	var title_lbl := get_node_or_null("Title") as Label
@@ -74,6 +82,52 @@ func _build_extra_controls() -> void:
 	settings_button.offset_bottom = 180.0
 	settings_button.pressed.connect(_on_settings_pressed)
 	add_child(settings_button)
+
+	# Bottom-left theme song switcher bar (opposite bottom-right VersionLabel).
+	theme_bar = PanelContainer.new()
+	theme_bar.name = "ThemeBar"
+	theme_bar.anchor_left = 0.0
+	theme_bar.anchor_right = 0.0
+	theme_bar.anchor_top = 1.0
+	theme_bar.anchor_bottom = 1.0
+	theme_bar.offset_left = 20.0
+	theme_bar.offset_top = -62.0
+	theme_bar.offset_right = 520.0
+	theme_bar.offset_bottom = -12.0
+	var bar_style := _make_panel_style()
+	bar_style.content_margin_left = 10.0
+	bar_style.content_margin_right = 10.0
+	bar_style.content_margin_top = 6.0
+	bar_style.content_margin_bottom = 6.0
+	theme_bar.add_theme_stylebox_override("panel", bar_style)
+	add_child(theme_bar)
+
+	var theme_row := HBoxContainer.new()
+	theme_row.name = "ThemeRow"
+	theme_row.add_theme_constant_override("separation", 10)
+	theme_bar.add_child(theme_row)
+
+	prev_theme_button = Button.new()
+	prev_theme_button.name = "PrevThemeButton"
+	prev_theme_button.text = "<"
+	prev_theme_button.custom_minimum_size = Vector2(36.0, 32.0)
+	prev_theme_button.pressed.connect(_on_prev_theme_pressed)
+	theme_row.add_child(prev_theme_button)
+
+	theme_label = Label.new()
+	theme_label.name = "ThemeLabel"
+	theme_label.text = "Theme (1/8): Embers of the Nameless"
+	theme_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	theme_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	theme_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	theme_row.add_child(theme_label)
+
+	next_theme_button = Button.new()
+	next_theme_button.name = "NextThemeButton"
+	next_theme_button.text = ">"
+	next_theme_button.custom_minimum_size = Vector2(36.0, 32.0)
+	next_theme_button.pressed.connect(_on_next_theme_pressed)
+	theme_row.add_child(next_theme_button)
 
 	settings_backdrop = ColorRect.new()
 	settings_backdrop.name = "SettingsBackdrop"
@@ -139,10 +193,65 @@ func _build_extra_controls() -> void:
 
 
 func _set_primary_menu_visible(show_primary: bool) -> void:
-	for node_name in ["SkullEmblem", "Title", "StartButton", "ContinueButton", "SettingsButton"]:
+	for node_name in ["SkullEmblem", "Title", "StartButton", "ContinueButton", "SettingsButton", "ThemeBar"]:
 		var n := get_node_or_null(node_name) as CanvasItem
 		if n != null:
 			n.visible = show_primary
+
+
+func _init_menu_theme() -> void:
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm != null and "settings_store" in gm and gm.settings_store != null:
+			var saved := str(gm.settings_store.get_setting("theme_song", SoundBank.THEME_ORDER[0]))
+			if saved in SoundBank.THEME_ORDER:
+				active_theme_id = saved
+	if has_node("/root/AudioManager"):
+		var am = get_node("/root/AudioManager")
+		if am != null and am.has_method("play_theme"):
+			am.play_theme(active_theme_id)
+	_refresh_theme_label()
+
+
+func _refresh_theme_label() -> void:
+	if theme_label == null:
+		return
+	var idx := SoundBank.THEME_ORDER.find(active_theme_id)
+	if idx < 0:
+		idx = 0
+		active_theme_id = SoundBank.THEME_ORDER[0]
+	theme_label.text = "Theme (%d/%d): %s" % [
+		idx + 1,
+		SoundBank.THEME_ORDER.size(),
+		SoundBank.get_theme_title(active_theme_id),
+	]
+
+
+func switch_theme_song(step: int) -> String:
+	var order := SoundBank.available_theme_ids()
+	var idx := order.find(active_theme_id)
+	if idx < 0:
+		idx = 0
+	active_theme_id = order[posmod(idx + step, order.size())]
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm != null and "settings_store" in gm and gm.settings_store != null:
+			gm.settings_store.set_setting("theme_song", active_theme_id)
+	if has_node("/root/AudioManager"):
+		var am = get_node("/root/AudioManager")
+		if am != null and am.has_method("play_theme"):
+			am.play_theme(active_theme_id)
+			am.play_named_sfx("ui_click")
+	_refresh_theme_label()
+	return active_theme_id
+
+
+func _on_prev_theme_pressed() -> void:
+	switch_theme_song(-1)
+
+
+func _on_next_theme_pressed() -> void:
+	switch_theme_song(1)
 
 
 func _refresh_version_label() -> void:

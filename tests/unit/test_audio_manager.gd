@@ -69,3 +69,20 @@ func test_named_sfx_set_music_intensity_and_ambient() -> void:
 	am.stop_all()
 	assert_null(am.music_player.stream)
 	assert_null(am.ambient_player.stream)
+
+
+func test_theme_song_catalog_playback_and_cycling() -> void:
+	var themes: Array[String] = am.available_themes()
+	assert_eq(themes.size(), 8)
+	assert_true(am.play_theme(themes[0]))
+	assert_eq(am.current_theme_title(), "Embers of the Nameless")
+	assert_not_null(am.music_player.stream)
+	var next_id: String = am.cycle_theme(1)
+	assert_eq(next_id, themes[1])
+	assert_eq(am.current_theme_title(), "Obsidian March")
+	var prev_id: String = am.cycle_theme(-1)
+	assert_eq(prev_id, themes[0])
+	assert_false(am.play_theme("nonexistent_song"))
+	am.apply_settings({"theme_song": themes[3]})
+	assert_eq(am.current_theme_id, themes[3])
+	am.stop_all()

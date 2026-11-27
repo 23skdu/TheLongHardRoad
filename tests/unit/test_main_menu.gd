@@ -1,6 +1,11 @@
 extends GutTest
 
 
+func after_each() -> void:
+	if has_node("/root/AudioManager"):
+		get_node("/root/AudioManager").stop_all()
+
+
 func test_main_menu_loads() -> void:
 	var scene = load("res://scenes/main_menu.tscn")
 	assert_not_null(scene)
@@ -52,5 +57,20 @@ func test_start_button_and_extra_controls_are_wired() -> void:
 	assert_false(menu.settings_backdrop.visible)
 	assert_true(btn.visible)
 	menu._set_primary_menu_visible(true)
+	assert_not_null(menu.theme_bar)
+	assert_not_null(menu.prev_theme_button)
+	assert_not_null(menu.next_theme_button)
+	assert_not_null(menu.theme_label)
+	var first_theme: String = menu.active_theme_id
+	menu._init_menu_theme()
+	menu._refresh_theme_label()
+	assert_true(menu.theme_label.text.contains("1/8"))
+	var second_theme: String = menu.switch_theme_song(1)
+	assert_ne(second_theme, first_theme)
+	assert_true(menu.theme_label.text.contains("2/8"))
+	menu._on_next_theme_pressed()
+	assert_true(menu.theme_label.text.contains("3/8"))
+	menu._on_prev_theme_pressed()
+	assert_true(menu.theme_label.text.contains("2/8"))
 	var shot_res: Dictionary = menu.capture_menu_screenshot("user://test_mm_shots")
 	assert_true(shot_res.has("ok"))

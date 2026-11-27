@@ -4,6 +4,11 @@ extends GutTest
 ## keep its start button wired to the menu handler.
 
 
+func after_each() -> void:
+	if has_node("/root/AudioManager"):
+		get_node("/root/AudioManager").stop_all()
+
+
 func test_fuzz_menu_instantiation_is_stable() -> void:
 	var scene = load("res://scenes/main_menu.tscn")
 	var script = load("res://scripts/presentation/main_menu.gd")

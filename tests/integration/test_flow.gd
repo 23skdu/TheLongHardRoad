@@ -33,6 +33,10 @@ func test_main_menu_scene_loads_with_skull_emblem_and_controls() -> void:
 	assert_true(str(ver_lbl.text).begins_with("v"))
 	assert_true(str(ver_lbl.text).contains("("))
 	assert_false(str(ver_lbl.text).contains("(dev)"))
+	assert_not_null(menu.get_node_or_null("ThemeBar"))
+	var before_song: String = menu.active_theme_id
+	var after_song: String = menu.switch_theme_song(1)
+	assert_ne(after_song, before_song)
 
 
 func test_level_1_scene_loads_with_maze_player_ghosts_and_boss() -> void:

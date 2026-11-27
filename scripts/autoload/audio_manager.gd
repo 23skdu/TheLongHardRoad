@@ -30,6 +30,7 @@ var _spatial_cursor: int = 0
 var sound_bank: RefCounted
 var current_intensity: Intensity = Intensity.CALM
 var current_music_set: int = 1
+var current_theme_id: String = SoundBank.THEME_ORDER[0]
 
 
 func _ready() -> void:
@@ -152,6 +153,40 @@ func play_whisper(world_pos: Vector3 = Vector3.ZERO) -> bool:
 	return play_spatial_sfx("whisper", world_pos)
 
 
+func available_themes() -> Array[String]:
+	return SoundBank.available_theme_ids()
+
+
+func current_theme_title() -> String:
+	return SoundBank.get_theme_title(current_theme_id)
+
+
+func play_theme(theme_id: String) -> bool:
+	var key := theme_id.strip_edges().to_lower()
+	if key not in SoundBank.THEME_ORDER:
+		return false
+	if sound_bank == null:
+		sound_bank = SoundBank.new()
+	current_theme_id = key
+	current_intensity = Intensity.CALM
+	if music_player != null:
+		music_player.pitch_scale = 1.0
+	var stream: AudioStream = sound_bank.get_theme_stream(key)
+	play_music(stream)
+	return true
+
+
+func cycle_theme(step: int = 1) -> String:
+	var order := SoundBank.available_theme_ids()
+	var idx := order.find(current_theme_id)
+	if idx < 0:
+		idx = 0
+	var next_idx := posmod(idx + step, order.size())
+	var next_id := order[next_idx]
+	play_theme(next_id)
+	return next_id
+
+
 func play_set_music(set_number: int, intensity: Intensity = Intensity.CALM) -> void:
 	if sound_bank == null:
 		sound_bank = SoundBank.new()
@@ -206,6 +241,11 @@ func apply_settings(settings: Dictionary) -> void:
 	var sfx: Variant = settings.get("sfx_volume")
 	if sfx is int or sfx is float:
 		set_sfx_volume(float(sfx))
+	var theme: Variant = settings.get("theme_song")
+	if theme is String:
+		var key := str(theme).strip_edges().to_lower()
+		if key in SoundBank.THEME_ORDER:
+			current_theme_id = key
 
 
 ## Linear gain (0.0..4.0, i.e. silence to +12 dB) to a clamped decibel value

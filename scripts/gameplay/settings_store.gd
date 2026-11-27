@@ -10,6 +10,7 @@ var settings: Dictionary = {
 	"sfx_volume": 1.0,
 	"colorblind": false,
 	"text_scale": 1.0,
+	"theme_song": "embers_of_the_nameless",
 }
 
 
@@ -43,6 +44,11 @@ func set_setting(key: String, value: Variant) -> void:
 		"colorblind":
 			if value is bool:
 				settings[key] = value
+		"theme_song":
+			if value is String:
+				var clean := str(value).strip_edges().to_lower()
+				if clean != "" and clean.length() <= 40 and not clean.contains("..") and not clean.contains("/"):
+					settings[key] = clean
 		_:
 			settings[key] = value
 
@@ -53,6 +59,7 @@ func reset_defaults() -> void:
 		"sfx_volume": 1.0,
 		"colorblind": false,
 		"text_scale": 1.0,
+		"theme_song": "embers_of_the_nameless",
 	}
 
 
@@ -104,7 +111,7 @@ func load_from_file(path: String = "user://settings.json") -> bool:
 	var parsed: Variant = parser.data
 	if not (parsed is Dictionary):
 		return false
-	for key in ["music_volume", "sfx_volume", "colorblind", "text_scale"]:
+	for key in ["music_volume", "sfx_volume", "colorblind", "text_scale", "theme_song"]:
 		if parsed.has(key):
 			set_setting(key, parsed[key])
 	return true

@@ -58,3 +58,22 @@ func test_internal_synth_primitives_produce_bounded_pcm() -> void:
 	assert_not_null(bank._synth_sweep(500.0, 100.0, 0.05, 0.2, true))
 	assert_not_null(bank._synth_chord([440.0, 660.0], 0.05))
 	assert_not_null(bank._synth_ambience(0.05, 80.0, 0.6))
+	assert_not_null(bank._synth_theme({"root": 55.0, "steps": [110.0, 146.83], "duration": 0.5}))
+
+
+func test_all_eight_theme_songs_synthesize_and_cache() -> void:
+	var ids: Array[String] = SoundBank.available_theme_ids()
+	assert_eq(ids.size(), 8)
+	var seen_titles := {}
+	for tid in ids:
+		var title := SoundBank.get_theme_title(tid)
+		assert_ne(title, "")
+		assert_false(seen_titles.has(title))
+		seen_titles[title] = true
+		var wav: AudioStreamWAV = bank.get_theme_stream(tid)
+		assert_not_null(wav)
+		assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD)
+		assert_gt(wav.data.size(), 0)
+	assert_eq(bank.get_theme_stream(ids[0]), bank.get_theme_stream(ids[0]))
+	assert_eq(SoundBank.get_theme_title("unknown_track"), SoundBank.get_theme_title(ids[0]))
+	assert_not_null(bank.get_theme_stream("unknown_track"))
