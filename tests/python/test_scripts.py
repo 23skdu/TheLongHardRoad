@@ -300,6 +300,42 @@ class TestScripts(unittest.TestCase):
 		self.assertGreaterEqual(len(check_security.check_workflows(self.tmpdir)), 3)
 		self.assertEqual(len(check_security.check_secrets(self.tmpdir)), 1)
 
+	def test_generate_sbom_all_branches(self):
+		import json
+		import generate_sbom
+
+		# Missing manifest / requirements / web dir falls back cleanly.
+		self.assertEqual(generate_sbom.read_project_version(self.tmpdir), "0.0.0")
+		self.assertEqual(generate_sbom.parse_python_requirements(self.tmpdir), [])
+		self.assertEqual(generate_sbom.collect_artifact_components(os.path.join(self.tmpdir, "missing")), [])
+
+		self._write("project.godot", '[application]\nconfig/version="1.0.0"\n')
+		self._write("scripts/requirements.txt", "# comment\ncoverage==7.17.5\nPillow==13.0.0\n")
+		self._write("web/.nojekyll", "")
+		self._write("web/index.html", "<html></html>")
+		os.makedirs(os.path.join(self.tmpdir, "web", "subdir"), exist_ok=True)
+
+		out_file = os.path.join(self.tmpdir, "out", "sbom.cdx.json")
+		sbom = generate_sbom.write_sbom(
+			self.tmpdir, out_file, commit_sha="abc1234", web_dir=os.path.join(self.tmpdir, "web")
+		)
+		self.assertEqual(sbom["bomFormat"], "CycloneDX")
+		self.assertEqual(sbom["metadata"]["component"]["version"], "1.0.0")
+		names = [c["name"] for c in sbom["components"]]
+		self.assertIn("godot-engine", names)
+		self.assertIn("coi-serviceworker", names)
+		self.assertIn("Pillow", names)
+		self.assertIn("index.html", names)
+		with open(out_file, encoding="utf-8") as fh:
+			loaded = json.load(fh)
+		self.assertEqual(loaded["specVersion"], "1.5")
+
+		# Exercise main() writing into tmpdir.
+		main_out = os.path.join(self.tmpdir, "main_sbom.cdx.json")
+		with mock.patch.dict(os.environ, {"SBOM_OUT": main_out, "GIT_SHA": "deadbee", "WEB_DIR": ""}):
+			self.assertEqual(generate_sbom.main(), 0)
+		self.assertTrue(os.path.isfile(main_out))
+
 
 if __name__ == "__main__":
 	unittest.main()

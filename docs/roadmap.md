@@ -25,7 +25,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   - [x] Pin all third-party actions by full commit SHA in workflows
     (`actions/checkout`, `actions/upload-pages-artifact`,
     `actions/deploy-pages`).
-  - [ ] Add SBOM generation for release artifacts.
+  - [x] Add SBOM generation for release artifacts (`scripts/generate_sbom.py`,
+    `make sbom` wired into `make build-web` and `make smoke-web`).
   - [x] Document secure contribution guidelines in `CONTRIBUTING.md`.
 
 ## Milestone 1 — Core Engine and Player

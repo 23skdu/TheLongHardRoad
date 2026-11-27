@@ -42,14 +42,14 @@ LINUX_DIR     ?= $(BUILD_DIR)/linux
 WINDOWS_DIR   ?= $(BUILD_DIR)/windows
 MACOS_DIR     ?= $(BUILD_DIR)/macos
 
-PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/check_security.py scripts/serve_web.py tests/python/test_scripts.py
+PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/check_security.py scripts/generate_sbom.py scripts/serve_web.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-run test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
 	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
 	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets check-security deadcode install-hooks \
-	build build-web build-linux build-windows build-macos build-all smoke-web serve-web \
+	build build-web build-linux build-windows build-macos build-all sbom smoke-web serve-web \
 	clean clean-all
 
 all: check
@@ -110,6 +110,7 @@ help:
 	@echo "  build-web         Export Web build with high-res favicon.ico and pinned coi-serviceworker.js"
 	@echo "  build-linux       Export Linux x86_64 release build"
 	@echo "  build-all         Export Web and Linux builds"
+	@echo "  sbom              Generate CycloneDX 1.5 JSON SBOM (build/sbom.cdx.json)"
 	@echo "  smoke-web         Smoke-test exported Web artifacts and favicon.ico"
 	@echo "  serve-web         Serve $(WEB_DIR) locally with COOP/COEP headers on :8080"
 	@echo ""
@@ -379,13 +380,19 @@ build-web: check-godot templates prep-build import
 	@if ! grep -q 'favicon.ico' "$(WEB_DIR)/index.html"; then \
 		sed -i 's|<head>|<head><link rel="icon" type="image/x-icon" href="favicon.ico" />|g' "$(WEB_DIR)/index.html"; \
 	fi
+	@$(MAKE) sbom
 	@echo "Web build exported to $(WEB_DIR)/"
+
+sbom:
+	@mkdir -p "$(BUILD_DIR)"
+	@GIT_SHA="$(GIT_SHA)" WEB_DIR="$(WEB_DIR)" SBOM_OUT="$(BUILD_DIR)/sbom.cdx.json" "$(PYTHON)" scripts/generate_sbom.py
 
 smoke-web: deps-python
 	@test -f "$(WEB_DIR)/index.html" || { echo "FAIL: missing $(WEB_DIR)/index.html"; exit 1; }
 	@test -f "$(WEB_DIR)/index.pck" || { echo "FAIL: missing $(WEB_DIR)/index.pck"; exit 1; }
 	@test -f "$(WEB_DIR)/coi-serviceworker.js" || { echo "FAIL: missing coi-serviceworker.js"; exit 1; }
 	@test -f "build_info.json" || { echo "FAIL: missing build_info.json"; exit 1; }
+	@test -f "$(BUILD_DIR)/sbom.cdx.json" || { echo "FAIL: missing $(BUILD_DIR)/sbom.cdx.json"; exit 1; }
 	@grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html" || { echo "FAIL: coi-serviceworker.js not injected"; exit 1; }
 	@grep -q 'integrity="$(COI_SW_SRI)"' "$(WEB_DIR)/index.html" || { echo "FAIL: coi-serviceworker.js SRI integrity missing"; exit 1; }
 	@grep -q 'Content-Security-Policy' "$(WEB_DIR)/index.html" || { echo "FAIL: CSP meta header missing"; exit 1; }
