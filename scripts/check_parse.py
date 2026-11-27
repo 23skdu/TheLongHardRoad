@@ -2,10 +2,11 @@
 
 GUT silently drops test scripts that do not parse: the suite still reports
 "all tests passed" while the tests inside those files never run. This gate
-parses every script under scripts/ and tests/ with `godot --check-only` so a
-broken test file can never pass the verification gate unnoticed.
+parses every script under scripts/ and tests/ with `godot --check-only` in
+parallel so broken scripts can never pass the verification gate unnoticed.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
@@ -68,16 +69,21 @@ def check_file(godot: str, root: str, rel: str, autoloads: set, runner=subproces
 	return True
 
 
-def check_root(root: str, godot: str, runner=subprocess.run) -> int:
+def check_root(root: str, godot: str, runner=subprocess.run, max_workers: int = 0) -> int:
 	targets = collect_targets(root)
 	if not targets:
 		print("FAIL: no GDScript files found to parse")
 		return 1
 
 	autoloads = autoload_names(root)
+	workers = max_workers if max_workers > 0 else max(1, min(os.cpu_count() or 4, len(targets)))
 	failed = []
-	for rel in targets:
-		if not check_file(godot, root, rel, autoloads, runner=runner):
+	with ThreadPoolExecutor(max_workers=workers) as pool:
+		results = list(
+			pool.map(lambda rel: (rel, check_file(godot, root, rel, autoloads, runner=runner)), targets)
+		)
+	for rel, ok in results:
+		if not ok:
 			failed.append(rel)
 
 	if failed:

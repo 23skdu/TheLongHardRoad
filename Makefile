@@ -41,9 +41,9 @@ PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_de
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
-	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
+	test test-run test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
 	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
-	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-orphans check-layout check-secrets deadcode install-hooks \
+	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets deadcode install-hooks \
 	build build-web build-linux build-all smoke-web serve-web \
 	clean clean-all
 
@@ -185,10 +185,12 @@ lsp: check-godot
 	"$(GODOT)" --editor --headless --display-driver headless --audio-driver Dummy \
 		--lsp-port $(LSP_PORT) --path .
 
-test: check-godot deps import
+test-run:
 	"$(GODOT)" --headless -s addons/gut/gut_cmdln.gd \
 		-gdir=res://tests/unit,res://tests/integration,res://tests/fuzz,res://tests/regression \
 		-ginclude_subdirs -gexit -glog=1 -gpost_run_script=$(GUT_ORPHAN_GUARD)
+
+test: check-godot deps import test-run
 
 test-unit: check-godot deps import
 	"$(GODOT)" --headless -s addons/gut/gut_cmdln.gd \
@@ -316,9 +318,14 @@ check-func-coverage:
 	@echo "Checking that every function in scripts/ is called by a test..."
 	$(PYTHON) scripts/check_func_coverage.py
 
-check-parse: check-godot deps import
-	@echo "Parsing every GDScript file (a file that fails to parse silently drops its tests)..."
+check-parse-only:
+	@echo "Parsing every GDScript file in parallel (catches silently dropped test scripts)..."
 	GODOT="$(GODOT)" $(PYTHON) scripts/check_parse.py
+
+check-parse: check-godot deps import check-parse-only
+
+check-orphans-only: test-run
+	@echo "Orphan check passed: GUT post-run guard found 0 orphans."
 
 check-orphans: test
 	@echo "Orphan check passed: GUT post-run guard found 0 orphans."
@@ -333,7 +340,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint-python lint-gd lint-docs lint-workflows check-layout check-secrets deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse check-assets test-python-cov check-orphans
+check: check-godot deps deps-python import lint-python lint-gd lint-docs lint-workflows check-layout check-secrets deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse-only check-assets test-python-cov check-orphans-only
 	@echo "=========================================================="
 	@echo "  The Long Hard Road local verification passed!"
 	@echo "=========================================================="

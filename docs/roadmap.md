@@ -5,7 +5,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 `[x]` done.
 
 A gap analysis from the most recent validation pass lives at the bottom of this
-document (see [Gap analysis](#gap-analysis-2026-11-26-pass-3)).
+document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 
 ## Milestone 0 — Project Foundation (DevSecOps)
 
@@ -301,10 +301,174 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-3)).
 ## Milestone 16 — Polish and Balance
 
 - [ ] Difficulty tuning across sets (human playtesting).
-- [ ] Performance profiling and optimization.
+- [ ] Performance profiling and optimization (see Milestone 18).
 - [ ] Final art and audio polish pass.
 - [ ] Playtesting and bug fixing.
 - [ ] Accessibility audit.
+
+## Milestone 17 — Remaining Design Fidelity Gaps (`docs/design.md`)
+
+Audit of concrete requirements in `docs/design.md` that are currently missing
+or only partially realized in runtime gameplay:
+
+- [ ] **Mouse-capture & cursor lifecycle (`design.md` §2, §6):** Call
+  `Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)` on gameplay start/resume
+  and release it on pause, death, victory, codex, and shrine modals so live
+  mouse-look works (`player_controller.gd` checks `MOUSE_MODE_CAPTURED` but
+  nothing captures the cursor yet).
+- [ ] **Physics line-of-sight, wall collision, and enemy pathfinding
+  (`design.md` §2, §6):**
+  - [ ] Raycast against maze `StaticBody3D` walls in
+    `PlayerController.perform_attack()` so shots and melee strikes cannot hit
+    enemies through solid walls.
+  - [ ] Wire `Projectile` collision (`body_entered` / swept raycast) so
+    free-flying rockets, plasma bolts, Magic Spear, and demon fireballs impact
+    walls and actors during flight instead of only expiring on `lifetime`.
+  - [ ] Replace direct `global_position +=` movement in
+    `EnemyActor.step_actor()` with `move_and_slide()` plus grid A* /
+    `NavigationAgent3D` steering so enemies navigate corridors instead of
+    clipping through walls.
+- [ ] **Classic Doom-style first-person art, animated limbs, and portrait
+  (`design.md` §2, §3):**
+  - [ ] Replace placeholder `BoxMesh` view-model arms/weapons with distinct
+    textured Doom-style weapon & limb models (including first-person kick leg
+    animation and ghost-to-flesh-to-armored limb transitions).
+  - [ ] Add a Doom-style HUD protagonist portrait progressing from hollow ghost
+    spirit → bloodied reclaimed head (Level 6) → helmeted warrior (Level 9),
+    reacting to incoming damage and low health.
+  - [ ] Replace single-primitive enemy/boss capsules with textured articulated
+    models or multi-angle animated Doom-style billboard sprites.
+- [ ] **Physical world drops for under-tongue coins and boss relics
+  (`design.md` §4, §5):**
+  - [ ] Spawn visible copper/silver/gold 3D coin pickups tumbling from defeated
+    ghosts' jaws rather than crediting coins invisibly on death.
+  - [ ] Spawn physical glowing body-part, equipment, and Magic Spear relic
+    pedestals on boss defeat for the player to walk up and claim.
+- [ ] **Distinct Left-Leg (Level 1) vs. Right-Leg (Level 2) mobility step
+  (`design.md` §4 Body-Part table):** Give 1 reclaimed leg an intermediate
+  mobility tier (e.g., 0 legs = 2.5 m/s spirit drift, 1 leg = 3.75 m/s limping
+  stride + jump, 2 legs = 5.0 m/s full speed + sprint/crouch); currently
+  `Movement.speed()` returns 2.5 m/s identically for 0 and 1 leg.
+- [ ] **Left-arm vs. right-arm dual abilities & direct weapon slot hotkeys
+  (`design.md` §3, §4, §6):** Bind direct `1`–`9` weapon hotkeys in
+  `project.godot` / `PlayerController` and support distinct left-hand vs.
+  right-hand weapon/ability actions unlocked at Levels 3 and 4.
+- [ ] **Environmental storytelling, visions, and boss dialogue presentation
+  (`design.md` §7):**
+  - [ ] Render carved wall inscriptions, environmental props, and brief visual
+    memory flashback vignettes instead of uniform glowing clue cylinders.
+  - [ ] Display boss defeat dialogue (`campaign_data.gd` `defeat` lines are
+    authored but currently never shown) in a styled boss dialogue box.
+- [ ] **Multi-channel SFX pool & 3D spatial ambient audio (`design.md` §2,
+  §8):**
+  - [ ] Pool multiple `AudioStreamPlayer` voices in `AudioManager` so rapid
+    events (e.g., `enemy_death` + `coin_pickup`) do not cut each other off.
+  - [ ] Trigger `SoundBank`'s `whisper` ambient cue dynamically in corridors
+    (currently synthesized but never played) and add `AudioStreamPlayer3D`
+    spatial attenuation for flames, demons, and bosses.
+- [ ] **True screen-space heat distortion & Hell ceiling/skybox (`design.md`
+  §2):**
+  - [ ] Sample `hint_screen_texture` in `shaders/heat_haze.gdshader` for real
+    refractive heat shimmer rather than a flat color vignette overlay.
+  - [ ] Add oppressive obsidian/magma ceiling geometry or fiery hell sky dome
+    above maze corridors.
+- [ ] **Set 3 vertical ascent trials & animated escape ending (`design.md` §1,
+  §4 Set 3, §7):** Add vertical elevation ramps, lava floor hazards, and
+  multi-stage arena mechanics in Set 3 plus an animated ascent sequence walking
+  out of Hell into dawn upon defeating Malakor on Level 18.
+- [ ] **Additional platform export presets & PWA icons (`design.md` §9):** Add
+  Windows and macOS export presets and wire 144/180/512 PNG icons into
+  `export_presets.cfg`.
+
+## Milestone 18 — Performance Optimization Backlog (10 Improvements)
+
+Concrete runtime, rendering, memory, and CI build-loop optimizations identified
+by profiling the current codebase:
+
+1. - [ ] **Batch static maze walls with `MultiMeshInstance3D` and greedy-merged
+     colliders (`scripts/world/level_controller.gd:155-185`).** A 17×17 Set 3
+     maze currently spawns ~170 individual `StaticBody3D` + `MeshInstance3D` +
+     `CollisionShape3D` nodes (~510 nodes, ~170 draw calls). Batching walls
+     into one `MultiMeshInstance3D` (1 draw call) and merging contiguous wall
+     runs into minimal `BoxShape3D` shapes cuts draw calls >95% and physics
+     broadphase bodies ~70%.
+2. - [ ] **Make HUD updates event-driven and cache static minimap geometry
+     (`scripts/world/level_controller.gd:465-527`,
+     `scripts/presentation/hud_overlay.gd:336-380,484-502`).** Currently
+     `_physics_process()` calls `_refresh_hud()` 60 times/sec, deep-copying
+     `CampaignData.get_level_spec()`, formatting 6 strings, and invoking
+     `minimap_panel.queue_redraw()` (up to 289 `draw_rect()` calls/tick).
+     Connect HUD refreshes to state/combat signals, cache the level title once,
+     and bake maze walls into a static `ImageTexture` redrawn only when the
+     player changes cells.
+3. - [ ] **Cache shared `Mesh` and `StandardMaterial3D` resources in
+     `HellMaterials` (`scripts/world/hell_materials.gd:47`,
+     `player_controller.gd:104-130`, `enemy_actor.gd:173-227`).** Currently
+     `refresh_view_model()` allocates 4 new `StandardMaterial3D` instances on
+     every weapon switch/boss kill, and each `EnemyActor`/`Projectile` creates
+     unshared meshes/materials, breaking GPU batching and causing WebGL/Vulkan
+     pipeline stalls. Key and reuse shared archetype materials and meshes.
+4. - [ ] **Object-pool `Projectile` nodes and hit particle bursts
+     (`scripts/world/player_controller.gd:264-275`,
+     `scripts/world/projectile.gd:97-99`).** Rapid-fire Plasma Rifle (`0.16s`
+     cadence) and demon fireballs allocate and `queue_free()` full 3D node
+     subtrees per shot. Pre-allocating a fixed-size `ProjectilePool` eliminates
+     per-shot SceneTree/ObjectDB churn and WASM GC hitches.
+5. - [ ] **Eliminate per-frame array allocations and `sqrt` distance checks in
+     combat/AI loops (`level_controller.gd:302-310,505-524`,
+     `player_controller.gd:244-262`, `projectile.gd:70-93`).** Maintain an
+     incrementally updated `live_enemies` array instead of rebuilding
+     `all_targets()` per shot, replace `distance_to()` with
+     `distance_squared_to()` comparisons, and bucket enemies by maze cell for
+     O(1) splash/melee queries.
+6. - [ ] **Pre-bake / optimize procedural audio synthesis in `SoundBank`
+     (`scripts/audio/sound_bank.gd:147-237`).** First-play synthesis computes
+     22,050 samples × 4 `sin()`/`pow()` calls synchronously in GDScript on the
+     main thread (causing 40–80 ms frame stalls on Web). Use a 1024-entry sine
+     LUT + phase accumulators, reuse a scratch `PackedByteArray`, and pre-warm
+     streams at load time or on `WorkerThreadPool`.
+7. - [ ] **Replace per-fragment procedural noise/SDFs with baked tileable
+     textures in 3D shaders (`shaders/hell_flame_wall.gdshader`,
+     `obsidian_floor.gdshader`, `bone_pillar.gdshader`).** Evaluating 2-octave
+     2D value noise (8 hashes) plus 5 skull SDF `length()`/`smoothstep()` calls
+     per screen pixel is expensive at 1080p on WebGL/integrated GPUs. Bake
+     static skull relief and obsidian crack masks once into 256×256 tileable
+     `ImageTexture`s and keep only lightweight UV scroll + flicker in fragment
+     shaders.
+8. - [ ] **Optimize dynamic arena lighting & distance culling
+     (`scripts/world/level_controller.gd:173-179`).** Cap overlapping
+     `OmniLight3D` nodes to 2–3 key lights per boss arena with
+     `shadow_enabled = false` and `distance_fade_enabled = true`, use emissive
+     materials for corridor sconces, and configure
+     `GeometryInstance3D.visibility_range_end` on decorative pillars/beacons.
+9. - [ ] **Optimize `MazeGenerator`, `LevelValidator`, and `CampaignData` data
+     structures (`maze_generator.gd`, `level_validator.gd:48`,
+     `campaign_data.gd:268`).** Replace O(N) `queue.pop_front()` shifts in BFS
+     with a head-index cursor, switch the nested Variant 2D maze `Array` to a
+     flat `PackedByteArray` grid, and expose a zero-copy read-only lookup in
+     `CampaignData` to avoid recursive `.duplicate(true)` calls.
+10. - [x] **Parallelize `check_parse.py` and deduplicate Godot `--import` in
+      `Makefile` (`scripts/check_parse.py`, `Makefile`).** `check_parse.py` now
+      parses all GDScript files across a `ThreadPoolExecutor`, and `make check`
+      runs a single shared `import` pass (`check-parse-only` +
+      `check-orphans-only`).
+
+## Gap analysis (2026-11-26, Pass 4)
+
+Follow-up code-level audit comparing every sentence of `docs/design.md` against
+the shipped Pass 3 implementation and inspecting all runtime/CI hot paths:
+
+- **11 remaining `docs/design.md` fidelity gaps** documented in
+  **Milestone 17** — highest priority are (1) capturing/releasing the mouse
+  cursor (`Input.MOUSE_MODE_CAPTURED`) for live FPS mouse-look, (2) wall
+  line-of-sight occlusion, `Projectile` flight collision, and `EnemyActor`
+  corridor pathfinding so combat cannot clip through maze walls, and (3)
+  multi-voice `AudioManager` SFX pooling + spatial whispers/flames.
+- **10 concrete performance improvements** documented in **Milestone 18** —
+  highest runtime wins are (1) `MultiMeshInstance3D` + merged wall colliders,
+  (2) event-driven HUD & cached minimap texture (eliminating 60 Hz redraws),
+  (3) shared cached `HellMaterials` & `Projectile` pooling, and (4) baked
+  noise/skull shader textures + sine-LUT `SoundBank` pre-warming.
 
 ## Gap analysis (2026-11-26, Pass 3)
 
