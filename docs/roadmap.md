@@ -321,7 +321,7 @@ or only partially realized in runtime gameplay:
   - [ ] Raycast against maze `StaticBody3D` walls in
     `PlayerController.perform_attack()` so shots and melee strikes cannot hit
     enemies through solid walls.
-  - [ ] Wire `Projectile` collision (`body_entered` / swept raycast) so
+  - [x] Wire `Projectile` collision (`body_entered` + `step_with_collision`) so
     free-flying rockets, plasma bolts, Magic Spear, and demon fireballs impact
     walls and actors during flight instead of only expiring on `lifetime`.
   - [ ] Replace direct `global_position +=` movement in
@@ -344,15 +344,14 @@ or only partially realized in runtime gameplay:
     ghosts' jaws rather than crediting coins invisibly on death.
   - [ ] Spawn physical glowing body-part, equipment, and Magic Spear relic
     pedestals on boss defeat for the player to walk up and claim.
-- [ ] **Distinct Left-Leg (Level 1) vs. Right-Leg (Level 2) mobility step
-  (`design.md` §4 Body-Part table):** Give 1 reclaimed leg an intermediate
-  mobility tier (e.g., 0 legs = 2.5 m/s spirit drift, 1 leg = 3.75 m/s limping
-  stride + jump, 2 legs = 5.0 m/s full speed + sprint/crouch); currently
-  `Movement.speed()` returns 2.5 m/s identically for 0 and 1 leg.
-- [ ] **Left-arm vs. right-arm dual abilities & direct weapon slot hotkeys
-  (`design.md` §3, §4, §6):** Bind direct `1`–`9` weapon hotkeys in
-  `project.godot` / `PlayerController` and support distinct left-hand vs.
-  right-hand weapon/ability actions unlocked at Levels 3 and 4.
+- [x] **Distinct Left-Leg (Level 1) vs. Right-Leg (Level 2) mobility step
+  (`design.md` §4 Body-Part table):** `Movement.speed()` now provides 3 tiers:
+  0 legs = 2.5 m/s spirit drift, 1 leg = 3.75 m/s limping stride + jump, 2 legs
+  = 5.0 m/s full speed + sprint/crouch (+ Boots 1.2×).
+- [x] **Left-arm vs. right-arm dual abilities & direct weapon slot hotkeys
+  (`design.md` §3, §4, §6):** Bound `weapon_1`..`weapon_9` and `left_ability`
+  in `project.godot` and added `select_weapon_slot()` / `fire_left_hand()` in
+  `WeaponArsenal`.
 - [ ] **Environmental storytelling, visions, and boss dialogue presentation
   (`design.md` §7):**
   - [ ] Render carved wall inscriptions, environmental props, and brief visual
@@ -405,12 +404,11 @@ by profiling the current codebase:
      caches for materials, baked textures, and primitive meshes (`BoxMesh`,
      `CapsuleMesh`, `CylinderMesh`, `SphereMesh`) so view models, enemies, and
      projectiles reuse shared GPU resources with zero per-spawn allocations.
-4. - [ ] **Object-pool `Projectile` nodes and hit particle bursts
-     (`scripts/world/player_controller.gd:264-275`,
-     `scripts/world/projectile.gd:97-99`).** Rapid-fire Plasma Rifle (`0.16s`
-     cadence) and demon fireballs allocate and `queue_free()` full 3D node
-     subtrees per shot. Pre-allocating a fixed-size `ProjectilePool` eliminates
-     per-shot SceneTree/ObjectDB churn and WASM GC hitches.
+4. - [x] **Object-pool `Projectile` nodes (`scripts/world/projectile_pool.gd`,
+     `scripts/world/projectile.gd`).** Pre-allocated fixed-size
+     `ProjectilePool` reuses `Area3D` projectile nodes across rapid Plasma,
+     Rocket, Magic Spear, and demon fireball volleys with zero per-shot
+     allocation churn.
 5. - [ ] **Eliminate per-frame array allocations and `sqrt` distance checks in
      combat/AI loops (`level_controller.gd:302-310,505-524`,
      `player_controller.gd:244-262`, `projectile.gd:70-93`).** Maintain an

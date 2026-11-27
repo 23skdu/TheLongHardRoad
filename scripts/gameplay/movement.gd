@@ -3,14 +3,17 @@ extends RefCounted
 ## Movement helpers gated by reclaimed legs and Set 2 Boots equipment.
 
 const BASE_SPEED: float = 5.0
+const ONE_LEG_MULTIPLIER: float = 0.75
 const SPRINT_MULTIPLIER: float = 1.6
 const CROUCH_MULTIPLIER: float = 0.55
 const BOOTS_MULTIPLIER: float = 1.2
 
 
 static func speed(has_left_leg: bool, has_right_leg: bool, sprint: bool) -> float:
-	if not has_left_leg or not has_right_leg:
+	if not has_left_leg and not has_right_leg:
 		return BASE_SPEED * 0.5
+	if not has_left_leg or not has_right_leg:
+		return BASE_SPEED * ONE_LEG_MULTIPLIER
 	var s := BASE_SPEED
 	if sprint:
 		s *= SPRINT_MULTIPLIER

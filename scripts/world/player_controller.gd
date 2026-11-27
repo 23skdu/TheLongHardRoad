@@ -11,6 +11,7 @@ const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const GameState := preload("res://scripts/gameplay/game_state.gd")
 const HellMaterials := preload("res://scripts/world/hell_materials.gd")
 const Projectile := preload("res://scripts/world/projectile.gd")
+const ProjectilePool := preload("res://scripts/world/projectile_pool.gd")
 
 signal attacked(result: Dictionary)
 signal damaged(info: Dictionary)

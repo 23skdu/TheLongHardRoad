@@ -70,6 +70,13 @@ func test_select_cycle_fire_reload_and_magic_spear_cooldown() -> void:
 	arsenal.tick(5.5, gm)
 	assert_true(bool(arsenal.try_fire(gm)["fired"]))
 
+	assert_true(arsenal.select_weapon_slot(4, gm))
+	assert_eq(arsenal.current_id, "pistol")
+	assert_false(arsenal.select_weapon_slot(0, gm))
+	assert_false(arsenal.select_weapon_slot(99, gm))
+	var left_res: Dictionary = arsenal.fire_left_hand(gm)
+	assert_true(bool(left_res["fired"]))
+
 
 func test_attach_ammo_and_build_weapons() -> void:
 	var fresh_ammo := Ammo.new()

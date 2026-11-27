@@ -124,6 +124,25 @@ func select_weapon(weapon_id: String, gm: Object) -> bool:
 	return true
 
 
+## Direct 1..9 hotkey slot selection mapped onto WEAPON_ORDER.
+func select_weapon_slot(slot_number: int, gm: Object) -> bool:
+	var idx := slot_number - 1
+	if idx < 0 or idx >= WEAPON_ORDER.size():
+		return false
+	return select_weapon(WEAPON_ORDER[idx], gm)
+
+
+## Dedicated left-hand attack / ability: fires left punch as a ghost or an
+## empowered left-hand pistol shot once the Left Arm is reclaimed.
+func fire_left_hand(gm: Object) -> Dictionary:
+	var prev := current_id
+	var chosen := "pistol" if (is_unlocked("pistol", gm) and weapons["pistol"].can_fire()) else "left_punch"
+	current_id = chosen
+	var res := try_fire(gm)
+	current_id = prev
+	return res
+
+
 func cycle_weapon(step: int, gm: Object) -> String:
 	var unlocked := unlocked_weapon_ids(gm)
 	if unlocked.is_empty():

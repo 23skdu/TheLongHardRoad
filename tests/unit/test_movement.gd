@@ -6,6 +6,12 @@ func test_no_legs_slow() -> void:
 	assert_eq(m.speed(false, false, false), 2.5)
 
 
+func test_one_leg_intermediate_stride() -> void:
+	var m = load("res://scripts/gameplay/movement.gd")
+	assert_almost_eq(float(m.speed(true, false, false)), 3.75, 0.001)
+	assert_almost_eq(float(m.speed(true, false, true)), 3.75, 0.001)
+
+
 func test_both_legs() -> void:
 	var m = load("res://scripts/gameplay/movement.gd")
 	assert_eq(m.speed(true, true, false), 5.0)
