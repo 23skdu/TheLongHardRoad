@@ -2,6 +2,7 @@ extends GutTest
 
 const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 
 func test_all_18_levels_exist_with_valid_specs() -> void:
@@ -47,9 +48,20 @@ func test_set_2_grants_equipment_in_order_and_magic_spear_on_level_12() -> void:
 
 
 func test_set_3_level_18_grants_victory_and_invalid_returns_empty() -> void:
+	for l in range(1, 7):
+		var spec := CampaignData.get_level_spec(3, l)
+		var boss: Dictionary = spec["boss"]
+		var expected_relic := PastLifeRelics.RELIC_ORDER[l - 1]
+		var relic_spec := PastLifeRelics.get_spec(expected_relic)
+		assert_eq(int(boss["reward_relic"]), expected_relic)
+		assert_eq(str(boss["reward_label"]), str(relic_spec["name"]))
+		assert_eq(str(boss["relic_clue"]), str(relic_spec["clue"]))
+		if l == 6:
+			assert_eq(str(boss["reward_type"]), "victory")
+		else:
+			assert_eq(str(boss["reward_type"]), "relic")
 	var final_spec := CampaignData.get_level_spec(3, 6)
 	var readonly_spec := CampaignData.get_level_spec_readonly(3, 6)
-	assert_eq(str(final_spec["boss"]["reward_type"]), "victory")
 	assert_eq(str(readonly_spec["title"]), str(final_spec["title"]))
 	assert_true(CampaignData.get_level_spec(0, 1).is_empty())
 	assert_true(CampaignData.get_level_spec_readonly(4, 1).is_empty())

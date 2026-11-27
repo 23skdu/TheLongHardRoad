@@ -180,14 +180,14 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   - [x] Implement `PastLifeRelics` data model, identity clues, and gameplay
     bonuses (`scripts/gameplay/past_life_relics.gd`) with 100% unit & fuzz
     tests.
-  - [ ] Configure all 6 Set 3 bosses in `CampaignData` to drop their ordered
+  - [x] Configure all 6 Set 3 bosses in `CampaignData` to drop their ordered
     past-life keepsakes:
-    - [ ] Level 13 (`Toll-Keeper Charonax`): Tarnished Signet Ring.
-    - [ ] Level 14 (`Sorrow-Weaver Nyx`): Cracked Bronze Medallion.
-    - [ ] Level 15 (`Pyroclast Judicator`): Charred Family Locket.
-    - [ ] Level 16 (`Inquisitor Vael`): Blood-Stained Tribunal Writ.
-    - [ ] Level 17 (`Dread-Seraph Ignis`): Silver Acquittal Seal.
-    - [ ] Level 18 (`Malakor`): Broken Shackles of False Condemnation.
+    - [x] Level 13 (`Toll-Keeper Charonax`): Tarnished Signet Ring.
+    - [x] Level 14 (`Sorrow-Weaver Nyx`): Cracked Bronze Medallion.
+    - [x] Level 15 (`Pyroclast Judicator`): Charred Family Locket.
+    - [x] Level 16 (`Inquisitor Vael`): Blood-Stained Tribunal Writ.
+    - [x] Level 17 (`Dread-Seraph Ignis`): Silver Acquittal Seal.
+    - [x] Level 18 (`Malakor`): Broken Shackles of False Condemnation.
   - [ ] Wire `Pickup.Type.RELIC`, `GameManager` relic tracking/save
     persistence, and combat/vitals/spear bonuses (`pickup.gd`,
     `game_manager.gd`, `weapon_arsenal.gd`).
