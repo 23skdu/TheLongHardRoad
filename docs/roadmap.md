@@ -36,12 +36,12 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 ## Milestone 2 — Ghost Combat and Body Reclamation
 
 - [ ] Implement `GameManager` body-part tracking (done: skeleton).
-- [ ] Implement ghost combat: punches and kicks with ghost arms/legs.
-- [ ] Scale damage as real limbs are reclaimed (real limbs do more damage).
-- [ ] Implement ghost enemies (other ghosts) in Set 1 levels.
-- [ ] Implement coin drops from defeated ghosts (under the tongue).
-- [ ] Implement coin denominations: copper (common), silver (uncommon), gold (rare).
-- [ ] Implement coin wallet and persistence.
+- [x] Implement ghost combat: punches and kicks with ghost arms/legs.
+- [x] Scale damage as real limbs are reclaimed (real limbs do more damage).
+- [x] Implement ghost enemies (other ghosts) in Set 1 levels.
+- [x] Implement coin drops from defeated ghosts (under the tongue).
+- [x] Implement coin denominations: copper (common), silver (uncommon), gold (rare).
+- [x] Implement coin wallet and persistence.
 - [ ] Gate movement/combat/health on reclaimed parts.
 - [ ] Implement part pickup flow on boss defeat.
 - [ ] Persist reclamation state across levels.
