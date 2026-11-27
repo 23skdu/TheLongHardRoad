@@ -441,12 +441,12 @@ by profiling the current codebase:
      `shadow_enabled = false` and `distance_fade_enabled = true`, use emissive
      materials for corridor sconces, and configure
      `GeometryInstance3D.visibility_range_end` on decorative pillars/beacons.
-9. - [ ] **Optimize `MazeGenerator`, `LevelValidator`, and `CampaignData` data
-     structures (`maze_generator.gd`, `level_validator.gd:48`,
-     `campaign_data.gd:268`).** Replace O(N) `queue.pop_front()` shifts in BFS
-     with a head-index cursor, switch the nested Variant 2D maze `Array` to a
-     flat `PackedByteArray` grid, and expose a zero-copy read-only lookup in
-     `CampaignData` to avoid recursive `.duplicate(true)` calls.
+9. - [x] **Optimize `MazeGenerator`, `LevelValidator`, and `CampaignData` data
+     structures (`maze_generator.gd`, `level_validator.gd`,
+     `campaign_data.gd`).** Replaced O(N) `queue.pop_front()` with an O(1)
+     head-index BFS cursor, added a flat `PackedByteArray` `grid_flat` +
+     `cell_at()` accessor, and exposed `CampaignData.get_level_spec_readonly()`
+     for zero-copy hot-path reads.
 10. - [x] **Parallelize `check_parse.py` and deduplicate Godot `--import` in
       `Makefile` (`scripts/check_parse.py`, `Makefile`).** `check_parse.py` now
       parses all GDScript files across a `ThreadPoolExecutor`, and `make check`

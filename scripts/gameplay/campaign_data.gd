@@ -403,11 +403,18 @@ const UPGRADES: Dictionary = {
 }
 
 
-static func get_level_spec(set_num: int, level_num: int) -> Dictionary:
+static func get_level_spec_readonly(set_num: int, level_num: int) -> Dictionary:
 	if not LevelValidator.is_valid_level(set_num, level_num):
 		return {}
 	var idx := (set_num - 1) * 6 + (level_num - 1)
-	return LEVELS[idx].duplicate(true)
+	return LEVELS[idx]
+
+
+static func get_level_spec(set_num: int, level_num: int) -> Dictionary:
+	var spec := get_level_spec_readonly(set_num, level_num)
+	if spec.is_empty():
+		return {}
+	return spec.duplicate(true)
 
 
 static func get_set_title(set_num: int) -> String:

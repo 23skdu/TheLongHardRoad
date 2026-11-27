@@ -143,12 +143,20 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 			used[picked] = true
 			pickup_cells.append(picked)
 
+	var grid_flat := PackedByteArray()
+	grid_flat.resize(width * height)
+	for y in range(height):
+		var row_offset := y * width
+		for x in range(width):
+			grid_flat[row_offset + x] = int(grid[y][x])
+
 	return {
 		"set": set_num,
 		"level": level_num,
 		"width": width,
 		"height": height,
 		"grid": grid,
+		"grid_flat": grid_flat,
 		"spawn": spawn,
 		"checkpoint": checkpoint_cell,
 		"shrine": shrine_cell,
@@ -158,6 +166,20 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 		"enemy_cells": enemy_cells,
 		"pickup_cells": pickup_cells,
 	}
+
+
+static func cell_at(maze: Dictionary, x: int, y: int) -> int:
+	var width: int = int(maze.get("width", 0))
+	var height: int = int(maze.get("height", 0))
+	if x < 0 or x >= width or y < 0 or y >= height:
+		return CELL_WALL
+	var flat: Variant = maze.get("grid_flat", null)
+	if flat is PackedByteArray and (flat as PackedByteArray).size() == width * height:
+		return int((flat as PackedByteArray)[y * width + x])
+	var grid: Variant = maze.get("grid", [])
+	if grid is Array and y < grid.size() and x < grid[y].size():
+		return int(grid[y][x])
+	return CELL_WALL
 
 
 static func _pick_unused(cells: Array[Vector2i], start_idx: int, used: Dictionary) -> Vector2i:

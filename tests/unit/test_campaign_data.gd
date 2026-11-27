@@ -48,9 +48,11 @@ func test_set_2_grants_equipment_in_order_and_magic_spear_on_level_12() -> void:
 
 func test_set_3_level_18_grants_victory_and_invalid_returns_empty() -> void:
 	var final_spec := CampaignData.get_level_spec(3, 6)
+	var readonly_spec := CampaignData.get_level_spec_readonly(3, 6)
 	assert_eq(str(final_spec["boss"]["reward_type"]), "victory")
+	assert_eq(str(readonly_spec["title"]), str(final_spec["title"]))
 	assert_true(CampaignData.get_level_spec(0, 1).is_empty())
-	assert_true(CampaignData.get_level_spec(4, 1).is_empty())
+	assert_true(CampaignData.get_level_spec_readonly(4, 1).is_empty())
 
 
 func test_upgrades_catalog_valid() -> void:

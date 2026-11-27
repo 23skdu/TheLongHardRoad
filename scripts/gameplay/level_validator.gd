@@ -43,14 +43,16 @@ static func validate_maze(maze: Dictionary) -> Dictionary:
 		errors.append("spawn is not walkable")
 		return {"valid": false, "errors": errors, "reachable_count": 0}
 
-	# BFS reachability sweep from spawn.
+	# BFS reachability sweep from spawn using an O(1) head-index cursor.
 	var visited: Dictionary = {spawn: true}
 	var queue: Array[Vector2i] = [spawn]
+	var head: int = 0
 	var dirs: Array[Vector2i] = [
 		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	]
-	while not queue.is_empty():
-		var cur: Vector2i = queue.pop_front()
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
 		for d in dirs:
 			var nxt := cur + d
 			if not visited.has(nxt) and _is_walkable(grid, width, height, nxt):
