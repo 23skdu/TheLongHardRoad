@@ -62,8 +62,67 @@ func test_add_clue_unique() -> void:
 
 func test_campaign_complete() -> void:
 	assert_false(gm.campaign_complete())
-	gm.current_set = 4
+	for i in range(17):
+		gm.advance_level()
+		assert_false(gm.campaign_complete())
+	# The 18th advance completes the final level of set 3.
+	gm.advance_level()
 	assert_true(gm.campaign_complete())
+	assert_eq(gm.current_set, 3)
+	assert_eq(gm.current_level, 6)
+	# Progression clamps instead of running past the end of the campaign.
+	gm.advance_level()
+	assert_eq(gm.current_set, 3)
+	assert_eq(gm.current_level, 6)
+
+func test_persistence_roundtrip() -> void:
+	gm.reclaim_part(gm.BodyPart.ARM_LEFT)
+	gm.reclaim_part(gm.BodyPart.HEAD)
+	gm.add_clue("a clue")
+	gm.add_coin(gm.Coin.GOLD)
+	gm.advance_level()
+	var snapshot: Dictionary = gm.to_dict()
+	var other = load("res://scripts/autoload/game_manager.gd").new()
+	other.from_dict(snapshot)
+	assert_eq(other.reclaimed_parts.size(), 2)
+	assert_true(other.has_part(other.BodyPart.ARM_LEFT))
+	assert_true(other.has_part(other.BodyPart.HEAD))
+	assert_eq(other.clues.size(), 1)
+	assert_true(other.has_clue("a clue"))
+	assert_eq(other.coin_count(), 25)
+	assert_eq(other.current_set, gm.current_set)
+	assert_eq(other.current_level, gm.current_level)
+	assert_eq(other.campaign_complete(), gm.campaign_complete())
+	other.free()
+
+func test_has_clue_delegates_to_journal() -> void:
+	gm.add_clue("who am I")
+	assert_true(gm.has_clue("who am I"))
+	assert_false(gm.has_clue("nope"))
+
+func test_from_dict_ignores_malformed_entries() -> void:
+	gm.from_dict({
+		"reclaimed_parts": "not-an-array",
+		"clues": 42,
+		"coins": -10,
+		"set": 99,
+		"level": 0,
+	})
+	assert_eq(gm.reclaimed_parts.size(), 0)
+	assert_eq(gm.clues.size(), 0)
+	assert_eq(gm.coin_count(), 0)
+	assert_eq(gm.current_set, 3)
+	assert_eq(gm.current_level, 1)
+
+func test_from_dict_dedupes_parts_and_clues() -> void:
+	gm.from_dict({
+		"reclaimed_parts": [1, 1, "x", 3],
+		"clues": ["a", "a", 7],
+	})
+	assert_eq(gm.reclaimed_parts.size(), 2)
+	assert_true(gm.has_part(gm.BodyPart.LEG_RIGHT))
+	assert_true(gm.has_part(gm.BodyPart.ARM_RIGHT))
+	assert_eq(gm.clues.size(), 2)
 
 func test_coins_start_zero() -> void:
 	assert_eq(gm.coin_count(), 0)

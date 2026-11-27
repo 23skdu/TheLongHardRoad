@@ -37,12 +37,12 @@ BUILD_DIR     ?= build
 WEB_DIR       ?= $(BUILD_DIR)/web
 LINUX_DIR     ?= $(BUILD_DIR)/linux
 
-PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/serve_web.py tests/python/test_scripts.py
+PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/serve_web.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-parse check-orphans check-layout deadcode install-hooks \
+	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-orphans check-layout deadcode install-hooks \
 	build build-web build-linux serve-web \
 	clean clean-all
 
@@ -82,7 +82,8 @@ help:
 	@echo "  deadcode          Scan scripts for duplicate basenames"
 	@echo "  check-coverage    Verify core scripts referenced by GUT unit tests"
 	@echo "  check-unit-coverage  Alias for check-coverage"
-	@echo "  check-fuzz-coverage  Verify high-risk modules are fuzz-tested"
+	@echo "  check-fuzz-coverage  Verify every core script is fuzz-tested"
+	@echo "  check-func-coverage  Verify every function in scripts/ is called by a test"
 	@echo "  check-parse      Parse every GDScript file (catches silently dropped test scripts)"
 	@echo "  check-assets      Verify PNG asset alpha channels"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
@@ -289,8 +290,12 @@ check-coverage:
 	$(PYTHON) scripts/check_coverage.py
 
 check-fuzz-coverage:
-	@echo "Checking that high-risk core modules are exercised by fuzz tests..."
+	@echo "Checking that every core script is exercised by fuzz tests..."
 	$(PYTHON) scripts/check_fuzz_coverage.py
+
+check-func-coverage:
+	@echo "Checking that every function in scripts/ is called by a test..."
+	$(PYTHON) scripts/check_func_coverage.py
 
 check-parse:
 	@echo "Parsing every GDScript file (a file that fails to parse silently drops its tests)..."
@@ -309,7 +314,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint-python lint-docs check-layout deadcode check-coverage check-fuzz-coverage check-parse check-assets test-python test-unit test-fuzz test-regression check-orphans
+check: check-godot deps-python lint-python lint-docs check-layout deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse check-assets test-python test-unit test-fuzz test-regression check-orphans
 	@echo "=========================================================="
 	@echo "  The Long Hard Road local verification passed!"
 	@echo "=========================================================="

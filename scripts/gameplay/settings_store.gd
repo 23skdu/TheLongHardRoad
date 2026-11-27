@@ -25,3 +25,14 @@ func reset_defaults() -> void:
 		"sfx_volume": 1.0,
 		"colorblind": false,
 	}
+
+
+func to_dict() -> Dictionary:
+	return settings.duplicate(true)
+
+
+## Pushes every setting onto a target that understands them (for example
+## `AudioManager.apply_settings`).
+func apply_to(target: Object) -> void:
+	if target != null and target.has_method("apply_settings"):
+		target.apply_settings(settings)

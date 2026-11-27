@@ -19,3 +19,30 @@ func test_reset() -> void:
 	ss.set_setting("music_volume", 0.1)
 	ss.reset_defaults()
 	assert_eq(ss.get_setting("music_volume"), 1.0)
+
+func test_to_dict_is_a_copy() -> void:
+	var snapshot: Dictionary = ss.to_dict()
+	snapshot["music_volume"] = 0.1
+	assert_eq(ss.get_setting("music_volume"), 1.0)
+	assert_eq(snapshot["sfx_volume"], 1.0)
+
+func test_apply_to_audio_manager() -> void:
+	var am = load("res://scripts/autoload/audio_manager.gd").new()
+	add_child_autofree(am)
+	ss.set_setting("music_volume", 0.5)
+	ss.set_setting("sfx_volume", 0.25)
+	ss.apply_to(am)
+	var music_index := AudioServer.get_bus_index(am.MUSIC_BUS)
+	var sfx_index := AudioServer.get_bus_index(am.SFX_BUS)
+	assert_almost_eq(AudioServer.get_bus_volume_db(music_index), linear_to_db(0.5), 0.001)
+	assert_almost_eq(AudioServer.get_bus_volume_db(sfx_index), linear_to_db(0.25), 0.001)
+	AudioServer.set_bus_volume_db(music_index, 0.0)
+	AudioServer.set_bus_volume_db(sfx_index, 0.0)
+
+func test_apply_to_ignores_targets_without_support() -> void:
+	var journal = load("res://scripts/gameplay/clue_journal.gd").new()
+	journal.add_clue("keep me")
+	ss.apply_to(journal)
+	ss.apply_to(null)
+	assert_eq(journal.count(), 1)
+	assert_true(journal.has_clue("keep me"))

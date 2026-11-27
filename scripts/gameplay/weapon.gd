@@ -1,12 +1,16 @@
 extends RefCounted
 
 ## A weapon definition with ammo consumption.
+##
+## A weapon with no `ammo` provider is unlimited (melee, spirit energy):
+## `can_fire()` and `fire()` succeed without spending anything. Attach an
+## `Ammo` instance to make the weapon consume rounds.
 
 var name: String = ""
 var ammo_type: int = 0  # Ammo.Type
 var ammo_per_shot: int = 1
 var damage: float = 10.0
-var ammo: Object = null  # Ammo instance
+var ammo: Object = null  # Ammo instance (null = unlimited)
 
 
 func _init(weapon_name: String, type: int, per_shot: int, dmg: float) -> void:

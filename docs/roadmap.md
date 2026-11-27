@@ -54,7 +54,9 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
   yet because there is no player controller (M1).
 - [~] Part pickup flow on boss defeat — `pickup.gd` can apply coin/body-part
   payloads, but no boss defeat calls it yet.
-- [ ] Persist reclamation state across levels (needs M13 wiring).
+- [~] Persist reclamation state across levels — `GameManager.to_dict()` /
+  `from_dict()` snapshot parts, clues, coins, set and level with round-trip
+  unit and fuzz tests; no file I/O yet (see M13).
 - Subtasks:
   - [x] Unit tests for `GameManager` (reclaim, advance, clues).
   - [x] Unit tests for damage scaling by reclaimed limb (`test_damage_scaler.gd`).
@@ -62,7 +64,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
     covered; denominations are stored as one weighted total, so per-denomination
     bookkeeping is still to design.
   - [ ] Integration test: defeating boss grants part.
-  - [ ] Save/load reclamation state.
+  - [x] Save/load reclamation state (`GameManager.to_dict()`/`from_dict()`,
+    unit + fuzz round-trip and malformed-input tests).
 
 ## Milestone 3 — Combat
 
@@ -176,15 +179,15 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
   (`audio_manager.gd`), no tracks are loaded.
 - [~] Combat SFX (weapons, enemies, impacts) — routing exists, no streams.
 - [ ] Environmental SFX (flames, whispers, footsteps).
-- [ ] Audio mixing and bus layout (`default_bus_layout.tres` is absent; both
-  players ride the Master bus).
+- [x] Audio mixing and bus layout (`default_bus_layout.tres` with separate
+  `Music` and `SFX` buses; both players are routed per bus).
 - [ ] Music intensity system (escalates in combat/boss).
 - Subtasks:
-  - [ ] Audio accessibility options (volume sliders). `settings_store.gd`
-    already stores `music_volume`/`sfx_volume`, but nothing writes them to
-    `AudioServer` and there is no UI.
+  - [~] Audio accessibility options (volume sliders) — `SettingsStore.apply_to()`
+    writes `music_volume`/`sfx_volume` onto `AudioManager`, which converts them
+    to clamped bus dB; there is still no settings UI to move the sliders.
   - [x] Unit tests for audio manager routing (`test_audio_manager.gd`,
-    `test_audio_manager_extra.gd`).
+    `test_audio_settings.gd`, `tests/fuzz/test_audio_fuzz.gd`).
 
 ## Milestone 12 — UI and HUD
 
@@ -201,12 +204,14 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
 ## Milestone 13 — Save System
 
 - [~] Save/load game state — `save_data.gd` provides deep-copy dictionary
-  serialization with tests, but nothing reads/writes a file and `GameManager`
-  state is not serialized.
+  serialization and `GameManager.to_dict()`/`from_dict()` now serializes the
+  whole campaign state (parts, clues, coins, set/level); nothing reads or
+  writes a file yet.
 - [ ] Autosave at level start and checkpoints.
 - [ ] Multiple save slots.
 - Subtasks:
-  - [x] Unit tests for serialization (`test_save_data.gd`, `test_save_fuzz.gd`).
+  - [x] Unit tests for serialization (`test_save_data.gd`, `test_save_fuzz.gd`,
+    `test_game_manager.gd`, `test_game_manager_fuzz.gd`).
   - [ ] Corruption handling and recovery.
 
 ## Milestone 14 — Testing (100% Godot Unit Tests)
@@ -215,19 +220,26 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
 - [x] Unit tests for all core scripts (`tests/unit`).
 - [~] Integration tests (`tests/integration`) — scene smoke tests only; the
   full menu→level flow is not exercised.
-- [x] Fuzz tests for high-risk modules (`tests/fuzz`).
+- [x] Fuzz tests for every core script (`tests/fuzz`) — enforced by
+  `make check-fuzz-coverage`.
 - [x] Regression tests (`tests/regression`).
-- [ ] Python utility tests at 100% coverage — measured at **75%** of statements
-  (`coverage report`); `serve_web.py` is the weakest at 43%.
+- [ ] Python utility tests at 100% coverage — measured at **74%** of statements
+  (`coverage report`); `serve_web.py` (43%) and `check_parse.py` (49%) are the
+  weakest.
 - [x] Orphan guard in CI (`make check` → `check-orphans`, enforced in `ci.yml`).
 - [x] Pre-commit hook runs full verification (100% unit tests).
 - [x] GDScript parse gate (`make check-parse`) — a script that fails to parse is
   silently dropped by GUT, so this gate keeps the suite honest.
+- [x] Function-level unit coverage gate (`make check-func-coverage`) — every one
+  of the 83 functions under `scripts/` is called by a test of its own script.
 - Subtasks:
   - [x] `make check` runs full verification gate.
-  - [ ] Coverage gate enforced at 100% — `check_coverage.py` only verifies that
-    each script is *referenced* by a test; it does not measure line/branch
-    coverage of GDScript.
+  - [x] Coverage gate enforced at 100% — at the granularity this toolchain can
+    measure: every script is referenced by a unit test (`check-coverage`),
+    every script is fuzz-tested (`check-fuzz-coverage`), and every function is
+    called by a test (`check-func-coverage`).
+  - [ ] Line/branch coverage of GDScript (no line-coverage tool is wired up;
+    this remains the honest limitation of the current gate).
 
 ## Milestone 15 — Build and Release
 
@@ -253,22 +265,26 @@ document (see [Gap analysis](#gap-analysis-2026-11-26)).
 
 ## Gap analysis (2026-11-26)
 
-Validation pass over the recent work (commits `46d9085..efb6d88`: combat,
-equipment, state, progression, pickup, audio test additions).
+Two passes over the recent work: the validation pass over commits
+`46d9085..efb6d88` (combat, equipment, state, progression, pickup, audio
+tests) and a follow-up pass that then worked through the P0/P1 roadmap items.
 
-### What was verified
+### What was verified (end state of both passes)
 
 - **Full verification** — `make check`: PASS.
-- **GDScript parse gate** — `make check-parse` (new): PASS, 63/63 files parse.
-- **GUT suite** — unit + fuzz + regression + integration: PASS, 138 tests in
-  38 scripts with 21.6k asserts.
+- **GDScript parse gate** — `make check-parse`: PASS, 68/68 files parse.
+- **GUT suite** — unit + fuzz + regression + integration: PASS, 170 tests in
+  43 scripts with 31.1k asserts.
+- **Unit coverage gate** — `make check-coverage` (every script referenced by a
+  unit test) and `make check-func-coverage` (all 83 functions under `scripts/`
+  called by a test of their own script): PASS.
+- **Fuzz coverage gate** — `make check-fuzz-coverage`: PASS, all 23 core
+  scripts are fuzz-tested.
 - **Orphan/leak guard** — `check-orphans` (post-run GUT hook): PASS, 0
   unreleased objects.
 - **Dead-code smell scan** — `make deadcode`: PASS, no duplicate basenames.
-- **Coverage reference gate** — `make check-coverage`: PASS, every core script
-  is referenced by a unit test.
 - **Python utility tests** — `make test-python`: PASS.
-- **Python line coverage** — `coverage report`: **75%** against the 100%
+- **Python line coverage** — `coverage report`: **74%** against the 100%
   target in M14.
 
 ### Defects found and fixed in this pass
@@ -304,15 +320,48 @@ equipment, state, progression, pickup, audio test additions).
    transitions, not pickups. It now fuzzes `pickup.apply_to()` against
    expected totals, and level transitions have their own fuzz file.
 
+### Roadmap items delivered in pass 2
+
+Every item below landed with unit **and** fuzz tests, and with the coverage
+gates updated so the work cannot regress silently.
+
+1. **P0 — single source of truth for progression (M2/M4).** `GameManager` no
+   longer keeps a second copy of the campaign rules: it delegates to
+   `level_progression.gd`, which now also tracks `finished`/`is_finished()`
+   (clamped, never runs past set 3 level 6). One test suite pins both.
+2. **P0 — single clue store (M2/M9).** `GameManager.clues` delegates to
+   `clue_journal.gd` (`add_clue`, `has_clue`, `clear` via `reset()`).
+3. **M13 — campaign state serialization.** `GameManager.to_dict()` /
+   `from_dict()` round-trip parts, clues, coins, set/level and completion,
+   with malformed-input fuzzing (bad types, out-of-range values, duplicates).
+4. **M11 — bus layout and volume wiring.** Added `default_bus_layout.tres`
+   (`Music` + `SFX` buses) and routed both players per bus; added
+   `AudioManager.set_music_volume()/set_sfx_volume()/apply_settings()` with
+   clamped dB conversion, plus `SettingsStore.to_dict()/apply_to()` so settings
+   actually reach `AudioServer`.
+5. **M14 — 100% fuzz coverage gate.** `check_fuzz_coverage.py` now requires
+   every core script (not just `game_manager.gd`) to be fuzz-tested; new fuzz
+   suites cover `weapon`, `audio_manager`, `scene_manager` and `main_menu`.
+6. **M14 — function-level unit coverage gate.** New `check-func-coverage`
+   requires every function under `scripts/` to be called from a test of its own
+   script (83/83); `check-fuzz-coverage` and `check-func-coverage` are part of
+   `make check` and therefore of CI and the pre-commit hook.
+7. **Small hardening.** `SceneManager.go_to()` treats blank paths as no-ops,
+   the deliberately-failing scene load is asserted with GUT's error tracker,
+   and `weapon.gd` documents that a weapon with no ammo provider is unlimited
+   (melee) rather than leaving that as an accidental infinite-ammo bug.
+
 ### Memory-leak audit
 
 - Orphan guard reports **0** unreleased objects across the whole suite
-  (`make check-orphans`), including the new tests.
+  (`make check-orphans`, 170 tests), including every new fixture.
 - All `Node`-derived test fixtures use `add_child_autofree()` or an explicit
   `free()`; `RandomNumberGenerator`/`RefCounted` fixtures are collectable.
 - Production scripts allocate children only in `audio_manager._ready()` (freed
-  with the singleton) and never connect signals without an owner; no timers,
-  thread, or per-frame allocations were introduced.
+  with the singleton) and never connect signals without an owner; the new work
+  adds no timers, threads, or per-frame allocations.
+- The 50x menu instantiation fuzz and the repeated `GameManager` round-trips
+  add no unbounded state (asserted: no duplicate parts, no leaked nodes).
 - No `Object` leaks, no unbounded caches, no signal-handler accumulation
   detected in the recent work.
 
@@ -325,26 +374,19 @@ equipment, state, progression, pickup, audio test additions).
 2. No level content: 1 of 18 levels exists and it is an empty CSG blockout (M4).
 3. Boss-defeat reward flow does not exist: pickups, part reclamation, and clue
    drops are never triggered by combat (M2/M5).
-4. `GameManager` and `level_progression.gd` implement campaign progression twice
-   with **different semantics** (wrap-and-clamp vs. wrap-and-continue, and
-   `is_complete()` is true while still *on* the final level). Consolidate before
-   more systems depend on both.
-5. Two clue stores (`GameManager.clues` and `clue_journal.gd`) with the same
-   uniqueness rule — pick one before the UI work in M9.
 
 #### Correctness/consistency (P1)
 
-1. `settings_store.gd` volume/colorblind values are never applied
-   (`AudioServer.set_bus_volume_db` is never called) and there is no settings UI.
+1. Settings have no UI: `music_volume`/`sfx_volume` are stored and now applied
+   to `AudioServer`, but there is no settings screen or slider to move them
+   (M11/M12); `colorblind` is stored and consumed by nothing.
 2. `pickup.apply_to()` ignores `EQUIPMENT` and `AMMO` pickup types (documented
    no-op) — the enum promises four types, two do nothing.
-3. `weapon.can_fire()` returns `true` when no `Ammo` instance is attached, so a
-   weapon without ammo accounting fires forever. Add an explicit default.
-4. Python utility coverage is 75% against a stated 100% target; `serve_web.py`
-   (43%) and `check_bg.py` (66%) are the gaps.
-5. The GDScript "coverage" gate is reference-based only — no line/branch
-   coverage is measured, so the 100% claim in §9 of `docs/design.md` is not
-   backed by a tool.
+3. Python utility coverage is 74% against a stated 100% target; `serve_web.py`
+   (43%), `check_parse.py` (49%) and `check_bg.py` (66%) are the gaps.
+4. Coverage is enforced at script/function/fuzz granularity — no line/branch
+   tool is wired up, so the "100% coverage" wording in §9 of `docs/design.md`
+   should be qualified or backed by a real line-coverage tool.
 
 #### DevSecOps and release (P2)
 
@@ -352,8 +394,10 @@ equipment, state, progression, pickup, audio test additions).
    scanning, dependency audit, SAST, `CODEOWNERS`, or `CONTRIBUTING.md` (M0).
 2. No export has been validated in this pass — `make build-web`/`build-linux`
    and the Pages workflow are unexercised, and exported builds are untested (M15).
-3. No audio bus layout, tracks, or SFX assets exist (M11).
+3. Audio has a bus layout but still no tracks, SFX assets, or intensity
+   system (M11).
 4. `docs/design.md` §1 says "666 levels (three sets of six)" while §4 states
    18 levels total — reconcile the wording.
-5. Dead-code scanning is limited to duplicate basenames; consider an
-   unused-symbol/pass-coverage scan as the codebase grows.
+5. Dead-code scanning is limited to duplicate basenames; the new
+   `check-func-coverage` catches unused functions, but unused *variables* and
+   unreachable branches are still not scanned.

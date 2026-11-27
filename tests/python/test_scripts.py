@@ -21,6 +21,18 @@ class TestScripts(unittest.TestCase):
 		import check_fuzz_coverage
 		self.assertEqual(check_fuzz_coverage.main(), 0)
 
+	def test_check_func_coverage(self):
+		import check_func_coverage
+		self.assertEqual(check_func_coverage.main(), 0)
+		# The orphan guard is a test helper wired up by the Makefile, so it
+		# is not part of the script function sweep.
+		targets = [rel for rel, _, _ in check_func_coverage.iter_script_functions(ROOT)]
+		self.assertFalse(any("testing/" in rel for rel in targets))
+		self.assertTrue(any(rel.startswith("scripts/") for rel in targets))
+		functions = [fn for _, fn, _ in check_func_coverage.iter_script_functions(ROOT)]
+		self.assertIn("apply_to", functions)
+		self.assertIn("_ready", functions)
+
 	def test_check_deadcode(self):
 		import check_deadcode
 		self.assertEqual(check_deadcode.main(), 0)
