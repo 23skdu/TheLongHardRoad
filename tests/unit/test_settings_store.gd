@@ -77,3 +77,18 @@ func test_save_and_load_file_roundtrip() -> void:
 	assert_almost_eq(float(other.get_setting("music_volume")), 0.7, 0.001)
 	assert_true(bool(other.get_setting("colorblind")))
 	assert_almost_eq(float(other.get_setting("text_scale")), 1.25, 0.001)
+
+	# Security: reject traversal/non-user paths and clamp out-of-range/NaN values.
+	var script = load("res://scripts/gameplay/settings_store.gd")
+	assert_true(script.is_safe_settings_path(TEST_SETTINGS_PATH))
+	assert_false(script.is_safe_settings_path("/etc/settings.json"))
+	assert_false(script.is_safe_settings_path("user://../escape.json"))
+	assert_false(script.is_safe_settings_path("user://not_json.txt"))
+	assert_false(ss.save_to_file("/tmp/escape.json"))
+	assert_false(ss.load_from_file("user://../escape.json"))
+	ss.set_setting("music_volume", -5.0)
+	assert_almost_eq(float(ss.get_setting("music_volume")), 0.0, 0.001)
+	ss.set_setting("sfx_volume", 99.0)
+	assert_almost_eq(float(ss.get_setting("sfx_volume")), 1.5, 0.001)
+	ss.set_setting("music_volume", NAN)
+	assert_almost_eq(float(ss.get_setting("music_volume")), 0.0, 0.001)

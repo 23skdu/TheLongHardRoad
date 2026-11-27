@@ -5,6 +5,7 @@ extends RefCounted
 
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const MAX_SLOTS: int = 3
+const MAX_SAVE_BYTES: int = 262144
 
 var data: Dictionary = {}
 
@@ -35,6 +36,30 @@ static func compute_checksum(payload_json: String) -> String:
 	return payload_json.sha256_text()
 
 
+static func is_safe_save_dir(base_dir: String) -> bool:
+	var clean := base_dir.strip_edges()
+	if not clean.begins_with("user://"):
+		return false
+	if clean.contains("..") or clean.contains("\\") or clean.contains("\n") or clean.contains("\r"):
+		return false
+	return clean.length() > "user://".length()
+
+
+static func _read_bounded_file(abs_path: String) -> String:
+	if not FileAccess.file_exists(abs_path):
+		return ""
+	var fh := FileAccess.open(abs_path, FileAccess.READ)
+	if fh == null:
+		return ""
+	var length := fh.get_length()
+	if length <= 0 or length > MAX_SAVE_BYTES:
+		fh.close()
+		return ""
+	var text := fh.get_as_text()
+	fh.close()
+	return text
+
+
 static func slot_path(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> String:
 	var clamped := clampi(slot, 0, MAX_SLOTS)
 	return base_dir.rstrip("/") + "/slot_%d.json" % clamped
@@ -45,13 +70,15 @@ static func backup_path(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> Strin
 
 
 static func save_slot(slot: int, payload: Dictionary, base_dir: String = DEFAULT_SAVE_DIR) -> bool:
-	if slot < 0 or slot > MAX_SLOTS:
+	if slot < 0 or slot > MAX_SLOTS or not is_safe_save_dir(base_dir):
+		return false
+	var payload_json := JSON.stringify(payload)
+	if payload_json.to_utf8_buffer().size() > MAX_SAVE_BYTES:
 		return false
 	var abs_dir := ProjectSettings.globalize_path(base_dir)
 	var mk_err := DirAccess.make_dir_recursive_absolute(abs_dir)
 	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
 		return false
-	var payload_json := JSON.stringify(payload)
 	var envelope := {
 		"version": 1,
 		"checksum": compute_checksum(payload_json),
@@ -63,13 +90,12 @@ static func save_slot(slot: int, payload: Dictionary, base_dir: String = DEFAULT
 	var tmp := primary + ".tmp"
 
 	# Rotate previous valid primary save to .bak before replacing.
-	if FileAccess.file_exists(primary):
-		var prev_text := FileAccess.get_file_as_string(primary)
-		if not _parse_envelope(prev_text).is_empty():
-			var bak_fh := FileAccess.open(backup, FileAccess.WRITE)
-			if bak_fh != null:
-				bak_fh.store_string(prev_text)
-				bak_fh.close()
+	var prev_text := _read_bounded_file(primary)
+	if prev_text != "" and not _parse_envelope(prev_text).is_empty():
+		var bak_fh := FileAccess.open(backup, FileAccess.WRITE)
+		if bak_fh != null:
+			bak_fh.store_string(prev_text)
+			bak_fh.close()
 
 	var fh := FileAccess.open(tmp, FileAccess.WRITE)
 	if fh == null:
@@ -87,17 +113,19 @@ static func save_slot(slot: int, payload: Dictionary, base_dir: String = DEFAULT
 
 
 static func load_slot(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> Dictionary:
-	if slot < 0 or slot > MAX_SLOTS:
+	if slot < 0 or slot > MAX_SLOTS or not is_safe_save_dir(base_dir):
 		return {}
 	var primary := ProjectSettings.globalize_path(slot_path(slot, base_dir))
-	if FileAccess.file_exists(primary):
-		var parsed := _parse_envelope(FileAccess.get_file_as_string(primary))
+	var primary_text := _read_bounded_file(primary)
+	if primary_text != "":
+		var parsed := _parse_envelope(primary_text)
 		if not parsed.is_empty():
 			return parsed
 	# Primary missing or corrupt: attempt automatic recovery from backup.
 	var backup := ProjectSettings.globalize_path(backup_path(slot, base_dir))
-	if FileAccess.file_exists(backup):
-		var recovered := _parse_envelope(FileAccess.get_file_as_string(backup))
+	var backup_text := _read_bounded_file(backup)
+	if backup_text != "":
+		var recovered := _parse_envelope(backup_text)
 		if not recovered.is_empty():
 			return recovered
 	return {}
@@ -108,7 +136,7 @@ static func slot_exists(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> bool:
 
 
 static func delete_slot(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> bool:
-	if slot < 0 or slot > MAX_SLOTS:
+	if slot < 0 or slot > MAX_SLOTS or not is_safe_save_dir(base_dir):
 		return false
 	var abs_dir := ProjectSettings.globalize_path(base_dir)
 	var dir := DirAccess.open(abs_dir)
@@ -124,6 +152,8 @@ static func delete_slot(slot: int, base_dir: String = DEFAULT_SAVE_DIR) -> bool:
 
 
 static func list_slots(base_dir: String = DEFAULT_SAVE_DIR) -> Array[Dictionary]:
+	if not is_safe_save_dir(base_dir):
+		return []
 	var out: Array[Dictionary] = []
 	for s in range(0, MAX_SLOTS + 1):
 		var loaded := load_slot(s, base_dir)

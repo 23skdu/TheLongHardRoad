@@ -17,10 +17,13 @@ MARKDOWNLINT ?= $(shell command -v markdownlint 2>/dev/null || true)
 GODOT_VERSION ?= 4.7.2
 LSP_PORT      ?= 6005
 GUT_VERSION   ?= 9.7.1
+GUT_SHA256    ?= 14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086
 GUT_URL       ?= https://github.com/bitwes/Gut/archive/refs/tags/v$(GUT_VERSION).zip
+TEMPLATES_SHA512 ?= ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
 TEMPLATES_URL ?= https://github.com/godotengine/godot/releases/download/$(GODOT_VERSION)-stable/Godot_v$(GODOT_VERSION)-stable_export_templates.tpz
 COI_SW_SHA    ?= 7b1d2a092d0d2dd2b7270b6f12f13605de26f214
 COI_SW_SHA256 ?= e97bbac6017322d48aa54a5bc7ce473c725a4b7376ff245002e0ba71c3dcdd7e
+COI_SW_SRI    ?= sha256-6Xu6xgFzItSKpUpbx85HPHJaS3N2/yRQAuC6ccPc3X4=
 COI_SW_URL    ?= https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/$(COI_SW_SHA)/coi-serviceworker.js
 GIT_SHA       ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 RELEASE_VERSION ?= $(shell grep -m1 '^config/version=' project.godot | cut -d'"' -f2)
@@ -39,13 +42,13 @@ LINUX_DIR     ?= $(BUILD_DIR)/linux
 WINDOWS_DIR   ?= $(BUILD_DIR)/windows
 MACOS_DIR     ?= $(BUILD_DIR)/macos
 
-PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/serve_web.py tests/python/test_scripts.py
+PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/check_security.py scripts/serve_web.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-run test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
 	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
-	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets deadcode install-hooks \
+	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets check-security deadcode install-hooks \
 	build build-web build-linux build-windows build-macos build-all smoke-web serve-web \
 	clean clean-all
 
@@ -92,6 +95,7 @@ help:
 	@echo "  check-assets      Verify PNG alpha channels and high-res (>=256px) bloody skull favicon.ico"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
 	@echo "  check-secrets     Scan tracked files for accidental secrets or private keys"
+	@echo "  check-security    Run static DevSecOps security checks (sinks, workflows, secrets)"
 	@echo "  install-hooks     Install git pre-commit hook (.githooks/pre-commit)"
 	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint/actionlint"
 	@echo "  lint-gd           Run gdlint on scripts/ and tests/ (if installed)"
@@ -130,23 +134,25 @@ deps:
 install-gut:
 	@echo "Installing GUT v$(GUT_VERSION) into addons/gut/..."
 	@mkdir -p addons/gut
-	@TMP_DIR=$$(mktemp -d); \
+	@set -euo pipefail; \
+	TMP_DIR=$$(mktemp -d); \
+	trap 'rm -rf "$$TMP_DIR"' EXIT; \
 	$(CURL) -fsSL -o "$$TMP_DIR/gut.zip" "$(GUT_URL)"; \
+	echo "$(GUT_SHA256)  $$TMP_DIR/gut.zip" | sha256sum -c -; \
 	$(UNZIP) -q -o "$$TMP_DIR/gut.zip" -d "$$TMP_DIR"; \
 	rm -rf addons/gut/*; \
-	cp -r "$$TMP_DIR/Gut-$(GUT_VERSION)/addons/gut/"* addons/gut/; \
-	rm -rf "$$TMP_DIR"
+	cp -r "$$TMP_DIR/Gut-$(GUT_VERSION)/addons/gut/"* addons/gut/
 	@echo "GUT v$(GUT_VERSION) installed."
 
 deps-python:
 	@if "$(PYTHON)" -c 'import coverage, PIL' >/dev/null 2>&1; then \
 		echo "Python dependencies already installed."; \
 	elif [ -n "$$VIRTUAL_ENV" ]; then \
-		"$(PYTHON)" -m pip install -r scripts/requirements.txt; \
+		"$(PYTHON)" -m pip install --no-cache-dir -r scripts/requirements.txt; \
 	else \
 		if [ ! -x venv/bin/python3 ]; then "$(PYTHON)" -m venv venv; fi; \
 		touch venv/.gdignore; \
-		venv/bin/python3 -m pip install -r scripts/requirements.txt; \
+		venv/bin/python3 -m pip install --no-cache-dir -r scripts/requirements.txt; \
 		echo "Python dependencies installed in venv/."; \
 	fi
 
@@ -160,10 +166,12 @@ templates:
 install-templates:
 	@echo "Installing Godot $(GODOT_VERSION) export templates into $(EXPORT_TEMPLATES_DIR)..."
 	@mkdir -p "$(EXPORT_TEMPLATES_DIR)"
-	@TMP_DIR=$$(mktemp -d); \
-	$(CURL) -fSL -o "$$TMP_DIR/export_templates.tpz" "$(TEMPLATES_URL)"; \
-	$(UNZIP) -q -j -o "$$TMP_DIR/export_templates.tpz" "templates/*" -d "$(EXPORT_TEMPLATES_DIR)/"; \
-	rm -rf "$$TMP_DIR"
+	@set -euo pipefail; \
+	TMP_DIR=$$(mktemp -d); \
+	trap 'rm -rf "$$TMP_DIR"' EXIT; \
+	$(CURL) -fsSL -o "$$TMP_DIR/export_templates.tpz" "$(TEMPLATES_URL)"; \
+	echo "$(TEMPLATES_SHA512)  $$TMP_DIR/export_templates.tpz" | sha512sum -c -; \
+	$(UNZIP) -q -j -o "$$TMP_DIR/export_templates.tpz" "templates/*" -d "$(EXPORT_TEMPLATES_DIR)/"
 	@echo "Godot $(GODOT_VERSION) export templates installed."
 
 build-info:
@@ -251,7 +259,7 @@ lint-gd:
 lint-docs:
 	@if [ -n "$(MARKDOWNLINT)" ]; then \
 		echo "Running markdownlint..."; \
-		$(MARKDOWNLINT) README.md CONTRIBUTING.md docs/*.md; \
+		$(MARKDOWNLINT) README.md CONTRIBUTING.md SECURITY.md docs/*.md; \
 	else \
 		echo "markdownlint not found; skipping Markdown lint."; \
 	fi
@@ -300,11 +308,15 @@ check-layout:
 
 check-secrets:
 	@echo "Scanning tracked files for accidental secrets or private keys..."
-	@if git grep -nE 'BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}' -- ':!Makefile' ':!.github/*' >/dev/null 2>&1; then \
+	@if git grep -nE 'BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|(AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{16,}' -- ':!Makefile' ':!scripts/check_security.py' ':!tests/python/test_scripts.py' >/dev/null 2>&1; then \
 		echo "FAIL: potential secret or private key pattern detected!"; \
 		exit 1; \
 	fi
 	@echo "PASS: no secret patterns detected."
+
+check-security:
+	@echo "Running DevSecOps static security checks..."
+	$(PYTHON) scripts/check_security.py
 
 check-unit-coverage: check-coverage
 
@@ -342,7 +354,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps deps-python import lint-python lint-gd lint-docs lint-workflows check-layout check-secrets deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse-only check-assets test-python-cov check-orphans-only
+check: check-godot deps deps-python import lint-python lint-gd lint-docs lint-workflows check-layout check-secrets check-security deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse-only check-assets test-python-cov check-orphans-only
 	@echo "=========================================================="
 	@echo "  The Long Hard Road local verification passed!"
 	@echo "=========================================================="
@@ -359,7 +371,10 @@ build-web: check-godot templates prep-build import
 	$(CURL) -fsSL -o "$(WEB_DIR)/coi-serviceworker.js" "$(COI_SW_URL)"
 	@echo "$(COI_SW_SHA256)  $(WEB_DIR)/coi-serviceworker.js" | sha256sum -c -
 	@if ! grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html"; then \
-		sed -i 's|<head>|<head><script src="coi-serviceworker.js"></script>|g' "$(WEB_DIR)/index.html"; \
+		sed -i 's|<head>|<head><script src="coi-serviceworker.js" integrity="$(COI_SW_SRI)" crossorigin="anonymous"></script>|g' "$(WEB_DIR)/index.html"; \
+	fi
+	@if ! grep -q 'Content-Security-Policy' "$(WEB_DIR)/index.html"; then \
+		sed -i "s|<head>|<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'\" />|g" "$(WEB_DIR)/index.html"; \
 	fi
 	@if ! grep -q 'favicon.ico' "$(WEB_DIR)/index.html"; then \
 		sed -i 's|<head>|<head><link rel="icon" type="image/x-icon" href="favicon.ico" />|g' "$(WEB_DIR)/index.html"; \
@@ -368,9 +383,16 @@ build-web: check-godot templates prep-build import
 
 smoke-web: deps-python
 	@test -f "$(WEB_DIR)/index.html" || { echo "FAIL: missing $(WEB_DIR)/index.html"; exit 1; }
+	@test -f "$(WEB_DIR)/index.pck" || { echo "FAIL: missing $(WEB_DIR)/index.pck"; exit 1; }
 	@test -f "$(WEB_DIR)/coi-serviceworker.js" || { echo "FAIL: missing coi-serviceworker.js"; exit 1; }
+	@test -f "build_info.json" || { echo "FAIL: missing build_info.json"; exit 1; }
 	@grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html" || { echo "FAIL: coi-serviceworker.js not injected"; exit 1; }
+	@grep -q 'integrity="$(COI_SW_SRI)"' "$(WEB_DIR)/index.html" || { echo "FAIL: coi-serviceworker.js SRI integrity missing"; exit 1; }
+	@grep -q 'Content-Security-Policy' "$(WEB_DIR)/index.html" || { echo "FAIL: CSP meta header missing"; exit 1; }
 	@grep -q 'favicon.ico' "$(WEB_DIR)/index.html" || { echo "FAIL: favicon.ico link missing"; exit 1; }
+	@grep -aq 'build_info.json' "$(WEB_DIR)/index.pck" || { echo "FAIL: build_info.json not packed in index.pck"; exit 1; }
+	@! grep -aq 'tests/unit/' "$(WEB_DIR)/index.pck" || { echo "FAIL: test files leaked into release index.pck"; exit 1; }
+	@"$(PYTHON)" -c "import json; d=json.load(open('build_info.json')); assert d.get('version') and d.get('commit_sha') and d['commit_sha'] != 'unknown', d; print('PASS: build_info.json stamped:', d)"
 	@"$(PYTHON)" -c "import sys; sys.path.insert(0, 'scripts'); import check_bg; from PIL import Image; errs = check_bg.check_favicon('$(WEB_DIR)', Image); assert not errs, errs; print('PASS: web build smoke check (including high-res favicon.ico)')"
 
 build-linux: check-godot templates prep-build import

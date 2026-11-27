@@ -228,12 +228,17 @@ class TestScripts(unittest.TestCase):
 			_FakeHandler().end_headers()
 		self.assertIn(("Cross-Origin-Opener-Policy", "same-origin"), headers)
 		self.assertIn(("Cross-Origin-Embedder-Policy", "require-corp"), headers)
+		self.assertIn(("Cross-Origin-Resource-Policy", "same-origin"), headers)
+		self.assertIn(("X-Content-Type-Options", "nosniff"), headers)
+		self.assertIn(("X-Frame-Options", "DENY"), headers)
+		self.assertIn(("Referrer-Policy", "no-referrer"), headers)
+		self.assertIn(("Content-Security-Policy", serve_web.CSP_HEADER), headers)
 
-		served = {"called": False}
+		served = {"called": False, "addr": None}
 
 		class _FakeServer:
 			def __init__(self, addr, handler_cls):
-				self.addr = addr
+				served["addr"] = addr
 				self.handler_cls = handler_cls
 
 			def __enter__(self):
@@ -245,16 +250,55 @@ class TestScripts(unittest.TestCase):
 			def serve_forever(self):
 				served["called"] = True
 
-		orig_cwd = os.getcwd()
-		try:
-			serve_web.serve(self.tmpdir, 8081, server_cls=_FakeServer)
-			self.assertTrue(served["called"])
-			with mock.patch.object(serve_web, "serve") as mocked_serve:
-				with mock.patch.dict(os.environ, {"WEB_DIR": self.tmpdir, "WEB_PORT": "9090"}):
-					self.assertEqual(serve_web.main(), 0)
-					mocked_serve.assert_called_once_with(self.tmpdir, 9090)
-		finally:
-			os.chdir(orig_cwd)
+		with self.assertRaises(ValueError):
+			serve_web.serve(os.path.join(self.tmpdir, "missing"), 8081, server_cls=_FakeServer)
+		with self.assertRaises(ValueError):
+			serve_web.serve(self.tmpdir, 0, server_cls=_FakeServer)
+
+		serve_web.serve(self.tmpdir, 8081, server_cls=_FakeServer)
+		self.assertTrue(served["called"])
+		self.assertEqual(served["addr"], ("127.0.0.1", 8081))
+
+		with mock.patch.object(serve_web, "serve") as mocked_serve:
+			with mock.patch.dict(os.environ, {"WEB_DIR": self.tmpdir, "WEB_PORT": "9090", "WEB_HOST": "127.0.0.1"}):
+				self.assertEqual(serve_web.main(), 0)
+				mocked_serve.assert_called_once_with(self.tmpdir, 9090, host="127.0.0.1")
+
+	def test_check_security_all_detectors(self):
+		import check_security
+
+		self.assertEqual(check_security.main(), 0)
+
+		# Empty temp dir passes cleanly.
+		self.assertEqual(check_security.scan_repo(self.tmpdir), 0)
+
+		# Populate temp repo with forbidden GDScript sink, Python sink, bad workflows, and secret.
+		self._write("scripts/bad.gd", 'func x():\n\tOS.execute("sh", [])\n')
+		self._write("scripts/notes.txt", "ignored")
+		self._write("scripts/check_security.py", "shell=True\n")
+		self._write("scripts/bad.py", "import subprocess\nsubprocess.run(['ls'], shell=True)\n")
+		self._write(".github/workflows/notes.txt", "ignored")
+		self._write(
+			".github/workflows/bad.yml",
+			"jobs:\n  b:\n    steps:\n      - uses: ./local-action\n      - uses: actions/checkout@v4\n",
+		)
+		self._write(
+			".github/workflows/no_persist.yml",
+			"jobs:\n  b:\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@"
+			+ ("a" * 40)
+			+ "\n",
+		)
+		self._write("leaked.txt", "token = " + "ghp_" + ("A" * 36) + "\n")
+		self._write("Makefile", "token = " + "ghp_" + ("B" * 36) + "\n")
+		bin_path = os.path.join(self.tmpdir, "blob.bin")
+		with open(bin_path, "wb") as fh:
+			fh.write(b"\xff\xfe\x00\x80")
+
+		self.assertEqual(check_security.scan_repo(self.tmpdir), 1)
+		self.assertEqual(len(check_security.check_gdscript_sinks(self.tmpdir)), 1)
+		self.assertEqual(len(check_security.check_python_sinks(self.tmpdir)), 1)
+		self.assertGreaterEqual(len(check_security.check_workflows(self.tmpdir)), 3)
+		self.assertEqual(len(check_security.check_secrets(self.tmpdir)), 1)
 
 
 if __name__ == "__main__":

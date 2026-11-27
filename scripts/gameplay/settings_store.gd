@@ -1,6 +1,9 @@
 extends RefCounted
 
-## Settings storage for audio volumes and accessibility (colorblind mode, text scale).
+## Settings storage for audio volumes and accessibility (colorblind mode, text scale),
+## with strict `user://` path validation, bounded reads, and value sanitization.
+
+const MAX_SETTINGS_BYTES: int = 16384
 
 var settings: Dictionary = {
 	"music_volume": 1.0,
@@ -10,6 +13,15 @@ var settings: Dictionary = {
 }
 
 
+static func is_safe_settings_path(path: String) -> bool:
+	var clean := path.strip_edges()
+	if not clean.begins_with("user://") or not clean.ends_with(".json"):
+		return false
+	if clean.contains("..") or clean.contains("\\") or clean.contains("\n") or clean.contains("\r"):
+		return false
+	return clean.length() > "user://.json".length()
+
+
 func get_setting(key: String, default_value: Variant = null) -> Variant:
 	if settings.has(key):
 		return settings[key]
@@ -17,10 +29,22 @@ func get_setting(key: String, default_value: Variant = null) -> Variant:
 
 
 func set_setting(key: String, value: Variant) -> void:
-	if key == "text_scale" and (value is int or value is float):
-		settings[key] = clampf(float(value), 0.85, 1.5)
-	else:
-		settings[key] = value
+	match key:
+		"music_volume", "sfx_volume":
+			if value is int or value is float:
+				var f := float(value)
+				if not is_nan(f) and not is_inf(f):
+					settings[key] = clampf(f, 0.0, 1.5)
+		"text_scale":
+			if value is int or value is float:
+				var f := float(value)
+				if not is_nan(f) and not is_inf(f):
+					settings[key] = clampf(f, 0.85, 1.5)
+		"colorblind":
+			if value is bool:
+				settings[key] = value
+		_:
+			settings[key] = value
 
 
 func reset_defaults() -> void:
@@ -44,9 +68,13 @@ func apply_to(target: Object) -> void:
 
 
 func save_to_file(path: String = "user://settings.json") -> bool:
+	if not is_safe_settings_path(path):
+		return false
 	var abs_path := ProjectSettings.globalize_path(path)
 	var parent := abs_path.get_base_dir()
-	DirAccess.make_dir_recursive_absolute(parent)
+	var mk_err := DirAccess.make_dir_recursive_absolute(parent)
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
+		return false
 	var fh := FileAccess.open(abs_path, FileAccess.WRITE)
 	if fh == null:
 		return false
@@ -56,11 +84,22 @@ func save_to_file(path: String = "user://settings.json") -> bool:
 
 
 func load_from_file(path: String = "user://settings.json") -> bool:
+	if not is_safe_settings_path(path):
+		return false
 	var abs_path := ProjectSettings.globalize_path(path)
 	if not FileAccess.file_exists(abs_path):
 		return false
+	var fh := FileAccess.open(abs_path, FileAccess.READ)
+	if fh == null:
+		return false
+	var length := fh.get_length()
+	if length <= 0 or length > MAX_SETTINGS_BYTES:
+		fh.close()
+		return false
+	var raw := fh.get_as_text()
+	fh.close()
 	var parser := JSON.new()
-	if parser.parse(FileAccess.get_file_as_string(abs_path)) != OK:
+	if parser.parse(raw) != OK:
 		return false
 	var parsed: Variant = parser.data
 	if not (parsed is Dictionary):

@@ -71,3 +71,13 @@ func test_file_slots_checksum_and_corruption_recovery() -> void:
 	assert_false(SaveData.slot_exists(1, TEST_DIR))
 	assert_false(SaveData.save_slot(-1, payload_v1, TEST_DIR))
 	assert_true(SaveData.load_slot(99, TEST_DIR).is_empty())
+
+	# Security: path traversal and non-user:// directories are rejected.
+	assert_true(SaveData.is_safe_save_dir(TEST_DIR))
+	assert_false(SaveData.is_safe_save_dir("/tmp/evil"))
+	assert_false(SaveData.is_safe_save_dir("user://saves/../../etc"))
+	assert_false(SaveData.save_slot(1, payload_v1, "user://../escape"))
+	assert_true(SaveData.load_slot(1, "/tmp/evil").is_empty())
+	assert_false(SaveData.delete_slot(1, "/tmp/evil"))
+	assert_eq(SaveData.list_slots("/tmp/evil").size(), 0)
+	assert_eq(SaveData._read_bounded_file(ProjectSettings.globalize_path("user://missing_save_999.json")), "")
