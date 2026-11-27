@@ -9,6 +9,9 @@ const AudioManagerScript := preload("res://scripts/autoload/audio_manager.gd")
 const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const GameState := preload("res://scripts/gameplay/game_state.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
+const SaveData := preload("res://scripts/gameplay/save_data.gd")
+const WeaponArsenal := preload("res://scripts/gameplay/weapon_arsenal.gd")
 
 
 func after_each() -> void:
@@ -103,3 +106,99 @@ func test_integration_level18_final_boss_triggers_victory_and_full_truth() -> vo
 	level.player.position = level.exit_pos
 	assert_eq(level.try_exit_level(), "victory")
 	assert_true(gm.campaign_complete())
+
+
+func test_integration_set3_all_six_bosses_drop_past_life_relics_and_reveal_identity() -> void:
+	var gm := GameManagerScript.new()
+	add_child_autofree(gm)
+	for p in gm.BODY_PART_ORDER:
+		gm.reclaim_part(p)
+	for s in Equipment.Slot.values():
+		gm.reclaim_equipment(s, "gear_%d" % int(s))
+	gm.grant_magic_spear()
+	for _i in range(6):
+		gm.add_coin(gm.Coin.GOLD)
+
+	var arsenal := WeaponArsenal.new(gm.ammo)
+	var base_spear_dmg: float = arsenal.compute_damage("magic_spear", gm)
+	var base_max_hp: float = gm.vitals.max_health
+	var base_max_armor: float = gm.vitals.max_armor
+
+	for l in range(1, 7):
+		var path := LevelTransition.scene_path(3, l)
+		var level = load(path).instantiate()
+		level.auto_build = false
+		add_child_autofree(level)
+		assert_true(level.build_level(3, l, gm, null, null))
+
+		var expected_relic: int = PastLifeRelics.RELIC_ORDER[l - 1]
+		var relic_spec: Dictionary = PastLifeRelics.get_spec(expected_relic)
+		assert_false(gm.has_relic(expected_relic))
+
+		level.boss_actor.receive_damage(5000.0, gm)
+		assert_true(gm.has_relic(expected_relic))
+		assert_eq(gm.relic_count(), l)
+		assert_true(gm.has_clue(str(relic_spec["clue"])))
+		assert_true(level.hud.relics_label.text.contains("%d/6" % l))
+		var saw_world_relic := false
+		for d in level.world_drops:
+			if str(d["kind"]) == "past_life_relic" and str(d["label"]) == str(relic_spec["name"]):
+				saw_world_relic = true
+		assert_true(saw_world_relic)
+
+		match l:
+			1:
+				var coins_before: int = gm.coin_count()
+				gm.add_coin(gm.Coin.GOLD)
+				assert_eq(gm.coin_count(), coins_before + 30)
+			2:
+				gm.vitals.armor = 20.0
+				level._on_enemy_defeated(null, 5)
+				assert_almost_eq(gm.vitals.armor, 26.0, 0.01)
+			3:
+				assert_almost_eq(gm.vitals.max_health, base_max_hp + 25.0, 0.01)
+				gm.vitals.health = 60.0
+				level.player.last_weapon_id = "gladius"
+				level._on_enemy_defeated(null, 5)
+				assert_almost_eq(gm.vitals.health, 65.0, 0.01)
+			4:
+				assert_almost_eq(arsenal.compute_damage("magic_spear", gm), base_spear_dmg + 10.0, 0.01)
+				assert_almost_eq(gm.magic_spear.cooldown, 3.75, 0.001)
+			5:
+				assert_almost_eq(gm.vitals.max_armor, base_max_armor + 25.0, 0.01)
+				gm.vitals.armor = 0.0
+				gm.vitals.health = gm.vitals.max_health
+				assert_true(level.check_lava_hazard(level.lava_hazards[0], 1.0))
+				assert_almost_eq(gm.vitals.health, gm.vitals.max_health - 4.5, 0.01)
+			6:
+				assert_true(gm.all_relics_reclaimed())
+				assert_eq(gm.game_state.state, GameState.State.VICTORY)
+				assert_true(level.hud.victory_panel.visible)
+				assert_true(level.hud.victory_text.text.contains("PAST-LIFE RELICS RECOVERED (6/6)"))
+				assert_true(level.hud.victory_text.text.contains("Marcus Vance"))
+				for rid in PastLifeRelics.RELIC_ORDER:
+					assert_true(level.hud.victory_text.text.contains(str(PastLifeRelics.get_spec(rid)["name"])))
+				level.hud.toggle_codex(true)
+				assert_true(level.hud.codex_text.text.contains("PAST-LIFE IDENTITY DOSSIER (6/6 RELICS)"))
+
+		level.player.position = level.exit_pos
+		var next_res: String = level.try_exit_level()
+		if l < 6:
+			assert_eq(next_res, LevelTransition.scene_path(3, l + 1))
+		else:
+			assert_eq(next_res, "victory")
+			assert_true(gm.campaign_complete())
+
+	# Save-slot persistence round-trip preserves all 6 relics, clues, and stat caps.
+	var test_dir := "user://test_set3_integration_saves"
+	assert_true(gm.save_to_slot(3, test_dir))
+	var reloaded := GameManagerScript.new()
+	assert_true(reloaded.load_from_slot(3, test_dir))
+	assert_true(reloaded.all_relics_reclaimed())
+	assert_almost_eq(reloaded.vitals.max_health, base_max_hp + 25.0, 0.01)
+	assert_almost_eq(reloaded.vitals.max_armor, base_max_armor + 25.0, 0.01)
+	assert_almost_eq(reloaded.magic_spear.cooldown, 3.75, 0.001)
+	for rid in PastLifeRelics.RELIC_ORDER:
+		assert_true(reloaded.has_clue(str(PastLifeRelics.get_spec(rid)["clue"])))
+	reloaded.free()
+	SaveData.delete_slot(3, test_dir)

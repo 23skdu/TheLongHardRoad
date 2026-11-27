@@ -176,7 +176,7 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   Magic Spear, shrines, and tolls.
 - [x] Implement ending sequence (Level 18 Final Boss `Malakor` defeat reveals
   full truth and triggers Victory screen).
-- [ ] **Set 3 Past-Life Relic Drops (Items Revealing Past Identity):**
+- [x] **Set 3 Past-Life Relic Drops (Items Revealing Past Identity):**
   - [x] Implement `PastLifeRelics` data model, identity clues, and gameplay
     bonuses (`scripts/gameplay/past_life_relics.gd`) with 100% unit & fuzz
     tests.
@@ -196,7 +196,7 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   - [x] Display Past-Life Relics counter on HUD, Past-Life Identity Dossier in
     Lore Codex, and full 6-relic reveal on the Level 18 Victory screen
     (`hud_overlay.gd`).
-  - [ ] Add end-to-end Set 3 integration & regression tests verifying all 6
+  - [x] Add end-to-end Set 3 integration & regression tests verifying all 6
     boss relic drops, identity clues, bonuses, and save round-trips.
 - Subtasks:
   - [x] Unit and integration tests for end-game state and Level 18 victory

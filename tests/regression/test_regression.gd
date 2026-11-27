@@ -50,3 +50,27 @@ func test_full_18_boss_campaign_rewards_yield_complete_body_gear_and_spear() -> 
 	assert_true(gm.all_relics_reclaimed())
 	assert_eq(gm.clues.size(), 24)
 	gm.free()
+
+
+func test_set3_past_life_relic_order_clues_and_save_invariants() -> void:
+	var relics_script = load("res://scripts/gameplay/past_life_relics.gd")
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	for l in range(1, 7):
+		var reward: Dictionary = gm.apply_boss_reward(3, l)
+		var expected_relic: int = relics_script.RELIC_ORDER[l - 1]
+		assert_eq(int(reward["reward_relic"]), expected_relic)
+		assert_true(gm.has_relic(expected_relic))
+		assert_true(gm.has_clue(str(reward["relic_clue"])))
+	assert_true(gm.all_relics_reclaimed())
+	var snap: Dictionary = gm.to_dict()
+	var noisy_relics: Array = []
+	noisy_relics.append_array(snap["past_life_relics"])
+	noisy_relics.append_array(["corrupt", -9, 999, 0])
+	snap["past_life_relics"] = noisy_relics
+	var restored = load("res://scripts/autoload/game_manager.gd").new()
+	restored.from_dict(snap)
+	assert_eq(restored.relic_count(), 6)
+	assert_true(restored.all_relics_reclaimed())
+	assert_almost_eq(restored.magic_spear.cooldown, 3.75, 0.001)
+	restored.free()
+	gm.free()
