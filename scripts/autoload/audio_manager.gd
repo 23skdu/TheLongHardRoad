@@ -44,6 +44,24 @@ func _ready() -> void:
 	_assign_buses()
 
 
+func _exit_tree() -> void:
+	stop_all()
+
+
+func stop_all() -> void:
+	if music_player != null:
+		music_player.stop()
+		music_player.stream = null
+	if sfx_player != null:
+		sfx_player.stop()
+		sfx_player.stream = null
+	if ambient_player != null:
+		ambient_player.stop()
+		ambient_player.stream = null
+	if sound_bank != null:
+		sound_bank.clear_cache()
+
+
 func _assign_buses() -> void:
 	if AudioServer.get_bus_index(MUSIC_BUS) != -1:
 		music_player.bus = MUSIC_BUS

@@ -11,6 +11,11 @@ const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const GameState := preload("res://scripts/gameplay/game_state.gd")
 
 
+func after_each() -> void:
+	if has_node("/root/AudioManager"):
+		get_node("/root/AudioManager").stop_all()
+
+
 func test_main_menu_scene_loads_with_skull_emblem_and_controls() -> void:
 	var menu = load("res://scenes/main_menu.tscn").instantiate()
 	add_child_autofree(menu)

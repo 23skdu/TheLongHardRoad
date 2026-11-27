@@ -58,3 +58,6 @@ func test_named_sfx_set_music_intensity_and_ambient() -> void:
 	assert_false(am.start_ambient_sfx("does_not_exist"))
 	am.stop_ambient_sfx()
 	assert_false(am.ambient_player.playing)
+	am.stop_all()
+	assert_null(am.music_player.stream)
+	assert_null(am.ambient_player.stream)
