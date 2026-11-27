@@ -835,7 +835,10 @@ func _physics_process(delta: float) -> void:
 	var active_combat := false
 	for e in enemies:
 		if e != null and is_instance_valid(e) and e.is_alive():
-			var los: bool = player.has_line_of_sight(ppos + Vector3(0.0, 1.2, 0.0), e.position + Vector3(0.0, 1.2, 0.0), wall_fn)
+			var e_dist_sq: float = ppos.distance_squared_to(e.position)
+			var los := false
+			if e_dist_sq <= 676.0:
+				los = player.has_line_of_sight(ppos + Vector3(0.0, 1.2, 0.0), e.position + Vector3(0.0, 1.2, 0.0), wall_fn)
 			var intent: String = e.step_actor(ppos, delta, player, maze_data, CELL_SIZE, los)
 			if intent == "chase" or intent == "attack":
 				active_combat = true

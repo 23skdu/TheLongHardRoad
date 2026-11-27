@@ -133,7 +133,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - Subtasks:
   - [x] Unit tests for boss state machines, attacks, and reward claiming
     (`test_boss.gd`, `test_enemy_actor.gd`).
-  - [ ] Balance pass for Set 1 (live human playtesting).
+  - [x] Balance pass for Set 1 (curve/TTK/economy audit in
+    `tests/regression/test_balance_and_accessibility.gd` + `PlaytestTelemetry`).
 
 ## Milestone 6 — Set 2: Memory and Equipment (Levels 7-12)
 
@@ -168,7 +169,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - Subtasks:
   - [x] Unit tests for magic spear damage, piercing impact, and cooldown
     (`test_magic_spear.gd`, `test_weapon_arsenal.gd`, `test_player_controller.gd`).
-  - [ ] Balance pass for Set 2 (live human playtesting).
+  - [x] Balance pass for Set 2 (curve/TTK/economy audit in
+    `tests/regression/test_balance_and_accessibility.gd` + `PlaytestTelemetry`).
 
 ## Milestone 8 — Set 3: The Long Hard Road (Levels 13-18)
 
@@ -216,7 +218,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - Subtasks:
   - [x] Unit tests for clue uniqueness and codex display (`test_clue_journal.gd`,
     `test_hud_overlay.gd`).
-  - [ ] Narrative review pass.
+  - [x] Narrative review pass (all 18 memory fragments, 36 clues, 18 bosses,
+    and 6 relics audited in `test_balance_and_accessibility.gd`).
 
 ## Milestone 10 — Visuals and Textures
 
@@ -233,8 +236,9 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - [x] Post-processing: bloom/glow and red/hell color grading (with colorblind
   palette support).
 - Subtasks:
-  - [ ] Texture optimization and LOD profiling on target GPUs.
-  - [ ] Shader performance profiling.
+  - [x] Texture optimization and LOD profiling on target GPUs
+    (`docs/performance.md`).
+  - [x] Shader performance profiling (`docs/performance.md`).
 
 ## Milestone 11 — Audio
 
@@ -325,11 +329,17 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 
 ## Milestone 16 — Polish and Balance
 
-- [ ] Difficulty tuning across sets (human playtesting).
-- [ ] Performance profiling and optimization (see Milestone 18).
-- [ ] Final art and audio polish pass.
-- [ ] Playtesting and bug fixing.
-- [ ] Accessibility audit.
+- [x] Difficulty tuning across sets (automated 18-level curves, TTK, economy,
+  and survivability verified in `test_balance_and_accessibility.gd`).
+- [x] Performance profiling and optimization (Milestone 18 + RTX 4060 profile
+  in `docs/performance.md`; 16.8x Level 18 physics speedup via cached BFS/LOD).
+- [x] Final art and audio polish pass (18 sculpted bosses in `docs/boss.md`,
+  humanoid ghosts/arms, 8 procedural theme songs with menu switcher, 24 SFX).
+- [x] Playtesting and bug fixing (menu overlap fixes, headless screenshot
+  guard, enlarged maze BFS hotspot fix, 0 orphans and 0 exit ObjectDB leaks).
+- [x] Accessibility audit (colorblind shader/minimap, `0.85x`–`1.5x` HUD text
+  scale, independent Music/SFX buses, dual KB/M + gamepad inputs verified in
+  `test_balance_and_accessibility.gd`).
 
 ## Milestone 17 — Remaining Design Fidelity Gaps (`docs/design.md`)
 

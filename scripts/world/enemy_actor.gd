@@ -26,6 +26,9 @@ var rng := RandomNumberGenerator.new()
 var attack_cooldown_timer: float = 0.0
 var patrol_angle: float = 0.0
 var auto_credit_loot: bool = true
+var _cached_bfs_from: Vector2i = Vector2i(-1, -1)
+var _cached_bfs_to: Vector2i = Vector2i(-1, -1)
+var _cached_bfs_next: Vector2i = Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -35,6 +38,7 @@ func _ready() -> void:
 func setup_enemy(type_name: String, custom_rng: RandomNumberGenerator = null) -> void:
 	is_boss_actor = false
 	boss_model = null
+	_cached_bfs_from = Vector2i(-1, -1)
 	var use_rng := custom_rng if custom_rng != null else rng
 	enemy_model = Enemy.create_type(type_name, use_rng)
 	archetype_id = enemy_model.type_id
@@ -46,6 +50,7 @@ func setup_enemy(type_name: String, custom_rng: RandomNumberGenerator = null) ->
 func setup_boss(boss_spec: Dictionary, set_num: int, level_num: int) -> void:
 	is_boss_actor = true
 	enemy_model = null
+	_cached_bfs_from = Vector2i(-1, -1)
 	boss_model = Boss.new()
 	boss_model.configure(boss_spec, set_num, level_num)
 	archetype_id = "boss_s%d_l%d" % [set_num, level_num]
@@ -167,20 +172,24 @@ func step_actor(
 	if dist > 0.05:
 		rotation.y = atan2(flat_delta.x, flat_delta.z)
 
-	if not maze.is_empty() and dist_sq > 9.0:
-		var my_cell := Vector2i(int(floor(global_position.x / cell_size)), int(floor(global_position.z / cell_size)))
-		var p_cell := Vector2i(int(floor(player_pos.x / cell_size)), int(floor(player_pos.z / cell_size)))
-		var next_cell := compute_next_corridor_step(maze, my_cell, p_cell)
-		if next_cell != my_cell:
-			var wp := Vector3((float(next_cell.x) + 0.5) * cell_size, global_position.y, (float(next_cell.y) + 0.5) * cell_size)
-			var to_wp := Vector3(wp.x - global_position.x, 0.0, wp.z - global_position.z)
-			if to_wp.length_squared() > 0.001:
-				move_dir = to_wp.normalized()
-
 	if is_boss_actor and boss_model != null:
 		attack_cooldown_timer = maxf(0.0, attack_cooldown_timer - dt)
 		var desired_speed: float = boss_model.move_speed * (1.25 if boss_model.current_phase() == Boss.Phase.PHASE_2 else 1.0)
 		if dist_sq > 7.84 and dist_sq < 576.0:
+			if not maze.is_empty():
+				var my_cell := Vector2i(int(floor(global_position.x / cell_size)), int(floor(global_position.z / cell_size)))
+				var p_cell := Vector2i(int(floor(player_pos.x / cell_size)), int(floor(player_pos.z / cell_size)))
+				var next_cell := _cached_bfs_next
+				if my_cell != _cached_bfs_from or p_cell != _cached_bfs_to:
+					next_cell = compute_next_corridor_step(maze, my_cell, p_cell)
+					_cached_bfs_from = my_cell
+					_cached_bfs_to = p_cell
+					_cached_bfs_next = next_cell
+				if next_cell != my_cell:
+					var wp := Vector3((float(next_cell.x) + 0.5) * cell_size, global_position.y, (float(next_cell.y) + 0.5) * cell_size)
+					var to_wp := Vector3(wp.x - global_position.x, 0.0, wp.z - global_position.z)
+					if to_wp.length_squared() > 0.001:
+						move_dir = to_wp.normalized()
 			_apply_planar_move(move_dir * desired_speed, dt)
 		if has_los and dist_sq <= 256.0 and attack_cooldown_timer <= 0.0:
 			var atk: Dictionary = boss_model.next_attack(dist)
@@ -201,6 +210,20 @@ func step_actor(
 				_apply_planar_move(Vector3(cos(patrol_angle), 0.0, sin(patrol_angle)) * (enemy_model.move_speed * 0.25), dt)
 			"chase":
 				if dist_sq > 2.56:
+					if not maze.is_empty() and dist_sq > 9.0:
+						var my_cell := Vector2i(int(floor(global_position.x / cell_size)), int(floor(global_position.z / cell_size)))
+						var p_cell := Vector2i(int(floor(player_pos.x / cell_size)), int(floor(player_pos.z / cell_size)))
+						var next_cell := _cached_bfs_next
+						if my_cell != _cached_bfs_from or p_cell != _cached_bfs_to:
+							next_cell = compute_next_corridor_step(maze, my_cell, p_cell)
+							_cached_bfs_from = my_cell
+							_cached_bfs_to = p_cell
+							_cached_bfs_next = next_cell
+						if next_cell != my_cell:
+							var wp := Vector3((float(next_cell.x) + 0.5) * cell_size, global_position.y, (float(next_cell.y) + 0.5) * cell_size)
+							var to_wp := Vector3(wp.x - global_position.x, 0.0, wp.z - global_position.z)
+							if to_wp.length_squared() > 0.001:
+								move_dir = to_wp.normalized()
 					_apply_planar_move(move_dir * enemy_model.move_speed, dt)
 			"attack":
 				if has_los:
@@ -308,11 +331,13 @@ func _build_visual_for_type(kind: String, boss_scale: bool) -> void:
 
 	body_mesh.mesh = mesh
 	body_mesh.material_override = mat
+	body_mesh.visibility_range_end = 52.0
 	body_mesh.position = Vector3(0.0, 1.4 if boss_scale else 0.95, 0.0)
 	add_child(body_mesh)
 
 	accent_mesh.mesh = accent_m
 	accent_mesh.material_override = accent_mat
+	accent_mesh.visibility_range_end = 52.0
 	accent_mesh.position = Vector3(0.0, accent_y, 0.0)
 	add_child(accent_mesh)
 
@@ -330,6 +355,7 @@ func _add_ghost_part(
 	mi.name = part_name
 	mi.mesh = mesh_res
 	mi.material_override = mat
+	mi.visibility_range_end = 48.0
 	mi.position = pos
 	mi.rotation = rot
 	mi.scale = scl
