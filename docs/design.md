@@ -86,7 +86,20 @@ On the 12th level the **big boss** is defeated and the player claims their
 ### Set 3 — The Long Hard Road (Levels 13-18)
 
 Fully embodied and armed, the player is ready to journey the long hard road
-out of Hell. Final trials and the ultimate ascent.
+out of Hell. Each of the six Set 3 bosses guards and drops a **past-life
+relic** — a tangible keepsake from the player's mortal life that reveals who
+they were and why they were unjustly condemned:
+
+1. Tarnished Signet Ring (Level 13)
+2. Cracked Bronze Medallion (Level 14)
+3. Charred Family Locket (Level 15)
+4. Blood-Stained Tribunal Writ (Level 16)
+5. Silver Acquittal Seal (Level 17)
+6. Broken Shackles of False Condemnation (Level 18 — Final Boss)
+
+Collecting all six relics reconstructs the complete truth of the player's past
+life as **Centurion Marcus Vance** and breaks the false pact binding them to
+Hell.
 
 ### Body-Part-to-Level Mapping (Set 1)
 
@@ -109,6 +122,17 @@ out of Hell. Final trials and the ultimate ascent.
 | 10 | Breastplate | Torso armor |
 | 11 | Greaves | Leg armor |
 | 12 | Boots + magic spear (big boss) | Mobility + ultimate weapon |
+
+### Past-Life Relic-to-Level Mapping (Set 3)
+
+| Level | Past-Life Relic | Identity Clue & Gameplay Impact |
+| ----- | --------------- | ------------------------------- |
+| 13 | Tarnished Signet Ring | House Vance crest; +20% coin yield |
+| 14 | Cracked Bronze Medallion | *LEGIO VII* rank; armor on kill |
+| 15 | Charred Family Locket | Saved spouse/child; +25 HP & leech |
+| 16 | Blood-Stained Writ | Severus's forged warrant; +10 DMG, faster spear |
+| 17 | Silver Acquittal Seal | Proved innocent; +25 armor, 25% fire resist |
+| 18 | Broken Shackles | Breaks Hell pact; full truth & Victory ending |
 
 ## 5. Core Gameplay Loop
 

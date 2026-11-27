@@ -176,6 +176,28 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   Magic Spear, shrines, and tolls.
 - [x] Implement ending sequence (Level 18 Final Boss `Malakor` defeat reveals
   full truth and triggers Victory screen).
+- [ ] **Set 3 Past-Life Relic Drops (Items Revealing Past Identity):**
+  - [ ] Implement `PastLifeRelics` data model, identity clues, and gameplay
+    bonuses (`scripts/gameplay/past_life_relics.gd`) with 100% unit & fuzz
+    tests.
+  - [ ] Configure all 6 Set 3 bosses in `CampaignData` to drop their ordered
+    past-life keepsakes:
+    - [ ] Level 13 (`Toll-Keeper Charonax`): Tarnished Signet Ring.
+    - [ ] Level 14 (`Sorrow-Weaver Nyx`): Cracked Bronze Medallion.
+    - [ ] Level 15 (`Pyroclast Judicator`): Charred Family Locket.
+    - [ ] Level 16 (`Inquisitor Vael`): Blood-Stained Tribunal Writ.
+    - [ ] Level 17 (`Dread-Seraph Ignis`): Silver Acquittal Seal.
+    - [ ] Level 18 (`Malakor`): Broken Shackles of False Condemnation.
+  - [ ] Wire `Pickup.Type.RELIC`, `GameManager` relic tracking/save
+    persistence, and combat/vitals/spear bonuses (`pickup.gd`,
+    `game_manager.gd`, `weapon_arsenal.gd`).
+  - [ ] Wire Set 3 world relic drops, lava fire resistance, medallion armor
+    restore, and locket melee life-leech in `LevelController`.
+  - [ ] Display Past-Life Relics counter on HUD, Past-Life Identity Dossier in
+    Lore Codex, and full 6-relic reveal on the Level 18 Victory screen
+    (`hud_overlay.gd`).
+  - [ ] Add end-to-end Set 3 integration & regression tests verifying all 6
+    boss relic drops, identity clues, bonuses, and save round-trips.
 - Subtasks:
   - [x] Unit and integration tests for end-game state and Level 18 victory
     (`tests/integration/test_flow.gd`, `tests/regression/test_regression.gd`).
