@@ -1,0 +1,87 @@
+extends GutTest
+
+const PlayerController := preload("res://scripts/world/player_controller.gd")
+const EnemyActor := preload("res://scripts/world/enemy_actor.gd")
+const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
+const AudioManagerScript := preload("res://scripts/autoload/audio_manager.gd")
+const Equipment := preload("res://scripts/gameplay/equipment.gd")
+
+var gm: Node
+var audio: Node
+var player: CharacterBody3D
+
+
+func before_each() -> void:
+	gm = GameManagerScript.new()
+	audio = AudioManagerScript.new()
+	player = PlayerController.new()
+	add_child_autofree(gm)
+	add_child_autofree(audio)
+	add_child_autofree(player)
+	player.setup_controller(gm, audio)
+
+
+func test_movement_gating_look_and_view_model_refresh() -> void:
+	player.apply_look(0.5, 0.3)
+	assert_almost_eq(player.pitch, 0.3, 0.001)
+	var slow: Vector3 = player.compute_step_velocity(Vector2(0, -1), true, false, false, 0.016)
+	assert_almost_eq(Vector2(slow.x, slow.z).length(), 2.5, 0.05)
+
+	gm.reclaim_part(gm.BodyPart.LEG_LEFT)
+	gm.reclaim_part(gm.BodyPart.LEG_RIGHT)
+	gm.reclaim_equipment(Equipment.Slot.BOOTS, "boots")
+	var fast: Vector3 = player.compute_step_velocity(Vector2(0, -1), true, false, false, 0.016)
+	assert_gt(Vector2(fast.x, fast.z).length(), 8.0)
+
+	player.refresh_view_model()
+	player._ensure_body_nodes()
+	var m: MeshInstance3D = player._make_limb_mesh("Tmp", Vector3.ZERO, Vector3.ONE)
+	assert_not_null(m)
+	m.free()
+
+
+func test_shield_parry_block_and_incoming_damage() -> void:
+	# Without shield, blocking does nothing.
+	assert_false(player.set_shield_blocking(true))
+	var raw: Dictionary = player.apply_incoming_damage(20.0)
+	assert_eq(float(raw["taken"]), 20.0)
+
+	gm.reclaim_equipment(Equipment.Slot.SHIELD, "shield")
+	assert_true(player.set_shield_blocking(true))
+	# Immediate hit within parry window is parried and reflected!
+	var parried: Dictionary = player.apply_incoming_damage(20.0)
+	assert_true(bool(parried["parried"]))
+	assert_gt(float(parried["reflected"]), 0.0)
+	# After parry window expires, normal block applies.
+	gm.shield.tick(1.0)
+	var blocked: Dictionary = player.apply_incoming_damage(20.0)
+	assert_false(bool(blocked["parried"]))
+	assert_lt(float(blocked["taken"]), 20.0)
+	assert_false(player.set_shield_blocking(false))
+
+
+func test_combat_pipeline_melee_hitscan_projectile_and_reload() -> void:
+	var target := EnemyActor.new()
+	add_child_autofree(target)
+	target.setup_enemy("ghost")
+	target.global_position = Vector3(0, 0, -2.0)
+
+	var melee: Dictionary = player.perform_attack([target])
+	assert_true(bool(melee["fired"]))
+	assert_eq(int(melee["hits"]), 1)
+
+	gm.reclaim_part(gm.BodyPart.ARM_LEFT)
+	gm.reclaim_part(gm.BodyPart.ARM_RIGHT)
+	gm.grant_magic_spear()
+	assert_true(player.select_weapon_by_id("pistol"))
+	assert_ne(player.cycle_active_weapon(1), "")
+	assert_true(player.select_weapon_by_id("pistol"))
+	player.arsenal.current_weapon().mag_ammo = 0
+	assert_gt(player.reload_active_weapon(), 0)
+
+	assert_true(player.select_weapon_by_id("magic_spear"))
+	var spear_hit: Dictionary = player.perform_attack([target])
+	assert_true(bool(spear_hit["fired"]))
+	assert_false(target.is_alive())
+	player._play_attack_sfx("kick")
+	player._play_sfx("ui_click")
