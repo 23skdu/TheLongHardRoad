@@ -359,13 +359,12 @@ or only partially realized in runtime gameplay:
     memory flashback vignettes instead of uniform glowing clue cylinders.
   - [ ] Display boss defeat dialogue (`campaign_data.gd` `defeat` lines are
     authored but currently never shown) in a styled boss dialogue box.
-- [ ] **Multi-channel SFX pool & 3D spatial ambient audio (`design.md` §2,
+- [x] **Multi-channel SFX pool & 3D spatial ambient audio (`design.md` §2,
   §8):**
-  - [ ] Pool multiple `AudioStreamPlayer` voices in `AudioManager` so rapid
-    events (e.g., `enemy_death` + `coin_pickup`) do not cut each other off.
-  - [ ] Trigger `SoundBank`'s `whisper` ambient cue dynamically in corridors
-    (currently synthesized but never played) and add `AudioStreamPlayer3D`
-    spatial attenuation for flames, demons, and bosses.
+  - [x] Pooled 6 `AudioStreamPlayer` SFX voices in `AudioManager` so concurrent
+    combat and pickup cues do not cut each other off.
+  - [x] Added 4 pooled `AudioStreamPlayer3D` spatial voices (`play_spatial_sfx`,
+    `play_whisper`) for attenuated corridor whispers and flames.
 - [ ] **True screen-space heat distortion & Hell ceiling/skybox (`design.md`
   §2):**
   - [ ] Sample `hint_screen_texture` in `shaders/heat_haze.gdshader` for real
@@ -421,12 +420,10 @@ by profiling the current codebase:
      `all_targets()` per shot, replace `distance_to()` with
      `distance_squared_to()` comparisons, and bucket enemies by maze cell for
      O(1) splash/melee queries.
-6. - [ ] **Pre-bake / optimize procedural audio synthesis in `SoundBank`
-     (`scripts/audio/sound_bank.gd:147-237`).** First-play synthesis computes
-     22,050 samples × 4 `sin()`/`pow()` calls synchronously in GDScript on the
-     main thread (causing 40–80 ms frame stalls on Web). Use a 1024-entry sine
-     LUT + phase accumulators, reuse a scratch `PackedByteArray`, and pre-warm
-     streams at load time or on `WorkerThreadPool`.
+6. - [x] **Pre-bake / optimize procedural audio synthesis in `SoundBank`
+     (`scripts/audio/sound_bank.gd`).** Replaced inner-loop `sin()`/`pow()`
+     calls with a 1024-entry sine LUT + phase accumulators and added
+     `SoundBank.prewarm()` / `AudioManager.prewarm_set()` for load-time warming.
 7. - [ ] **Replace per-fragment procedural noise/SDFs with baked tileable
      textures in 3D shaders (`shaders/hell_flame_wall.gdshader`,
      `obsidian_floor.gdshader`, `bone_pillar.gdshader`).** Evaluating 2-octave

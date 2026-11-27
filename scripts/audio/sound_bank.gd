@@ -1,10 +1,12 @@
 extends RefCounted
 
 ## Deterministic procedural AudioStreamWAV synthesizer for eerie hellscape music
-## and visceral combat/environmental SFX. Produces lightweight 16-bit mono WAV
-## streams in memory with zero external dependencies and deterministic caching.
+## and visceral combat/environmental SFX. Uses a 1024-entry sine lookup table
+## and phase accumulators for fast PCM synthesis with load-time prewarming.
 
 const SAMPLE_RATE: int = 11025
+const LUT_SIZE: int = 1024
+const LUT_MASK: int = 1023
 
 const SFX_NAMES: Array[String] = [
 	"punch",
@@ -34,10 +36,42 @@ const SFX_NAMES: Array[String] = [
 ]
 
 var _cache: Dictionary = {}
+var _sine_lut: PackedFloat32Array = PackedFloat32Array()
+
+
+func _init() -> void:
+	_ensure_lut()
+
+
+func _ensure_lut() -> void:
+	if _sine_lut.size() == LUT_SIZE:
+		return
+	_sine_lut.resize(LUT_SIZE)
+	var step := TAU / float(LUT_SIZE)
+	for i in range(LUT_SIZE):
+		_sine_lut[i] = sin(float(i) * step)
+
+
+func _lut_sin(turns: float) -> float:
+	var idx := int(turns * float(LUT_SIZE)) & LUT_MASK
+	return _sine_lut[idx]
 
 
 func clear_cache() -> void:
 	_cache.clear()
+
+
+func prewarm(set_number: int) -> int:
+	_ensure_lut()
+	var warmed := 0
+	if get_music_stream(set_number, false) != null:
+		warmed += 1
+	if get_music_stream(set_number, true) != null:
+		warmed += 1
+	for sfx in ["punch", "kick", "enemy_hit", "enemy_death", "coin_pickup", "flame_ambience", "whisper"]:
+		if get_sfx_stream(sfx) != null:
+			warmed += 1
+	return warmed
 
 
 func get_music_stream(set_number: int, is_boss: bool = false) -> AudioStreamWAV:
@@ -145,57 +179,69 @@ func _pack_sample(buf: PackedByteArray, idx: int, val: float) -> void:
 
 
 func _synth_drone(base_freq: float, duration: float, is_boss: bool) -> AudioStreamWAV:
+	_ensure_lut()
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
-	var pulse_rate := 4.0 if is_boss else 0.5
-	var fifth := base_freq * 1.498  # slightly detuned tritone/fifth for unease
-	var sub := base_freq * 0.5
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var d_base := base_freq * inv_sr
+	var d_fifth := (base_freq * 1.498) * inv_sr
+	var d_sub := (base_freq * 0.5) * inv_sr
+	var d_lfo := (4.0 if is_boss else 0.5) * inv_sr
+	var p_base := 0.0
+	var p_fifth := 0.0
+	var p_sub := 0.0
+	var p_lfo := 0.0
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
-		var lfo := 0.65 + 0.35 * sin(TAU * pulse_rate * t)
-		var s := sin(TAU * base_freq * t) * 0.45
-		s += sin(TAU * fifth * t) * 0.25
-		s += sin(TAU * sub * t) * 0.30
+		var lfo := 0.65 + 0.35 * _lut_sin(p_lfo)
+		var s := _lut_sin(p_base) * 0.45 + _lut_sin(p_fifth) * 0.25 + _lut_sin(p_sub) * 0.30
 		if is_boss:
-			s += (1.0 if sin(TAU * base_freq * 2.0 * t) >= 0.0 else -1.0) * 0.18
+			s += (1.0 if _lut_sin(p_base * 2.0) >= 0.0 else -1.0) * 0.18
 		_pack_sample(buf, i, s * lfo * 0.55)
+		p_base += d_base
+		p_fifth += d_fifth
+		p_sub += d_sub
+		p_lfo += d_lfo
 	return _make_wav(buf, true)
 
 
 func _synth_impact(start_freq: float, end_freq: float, duration: float, noise_mix: float) -> AudioStreamWAV:
+	_ensure_lut()
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
-	var phase := 0.0
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var inv_count := 1.0 / float(count)
+	var turns := 0.0
 	var seed_val := 1337
 	for i in range(count):
-		var frac := float(i) / float(count)
-		var env := pow(1.0 - frac, 1.8)
-		var freq := lerpf(start_freq, end_freq, frac)
-		phase += TAU * freq / float(SAMPLE_RATE)
+		var frac := float(i) * inv_count
+		var rem := 1.0 - frac
+		var env := rem * rem
+		turns += lerpf(start_freq, end_freq, frac) * inv_sr
 		seed_val = (seed_val * 1103515245 + 12345) & 0x7FFFFFFF
-		var noise := (float(seed_val % 2000) / 1000.0) - 1.0
-		var tone := sin(phase)
-		var val := (tone * (1.0 - noise_mix) + noise * noise_mix) * env * 0.85
+		var noise := (float(seed_val % 2000) * 0.001) - 1.0
+		var val := (_lut_sin(turns) * (1.0 - noise_mix) + noise * noise_mix) * env * 0.85
 		_pack_sample(buf, i, val)
 	return _make_wav(buf, false)
 
 
 func _synth_sweep(start_freq: float, end_freq: float, duration: float, noise_mix: float, gritty: bool) -> AudioStreamWAV:
+	_ensure_lut()
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
-	var phase := 0.0
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var inv_count := 1.0 / float(count)
+	var turns := 0.0
 	var seed_val := 4242
 	for i in range(count):
-		var frac := float(i) / float(count)
-		var env := sin(PI * frac) * (1.0 - frac * 0.4)
-		var freq := lerpf(start_freq, end_freq, frac)
-		phase += TAU * freq / float(SAMPLE_RATE)
+		var frac := float(i) * inv_count
+		var env := _lut_sin(frac * 0.5) * (1.0 - frac * 0.4)
+		turns += lerpf(start_freq, end_freq, frac) * inv_sr
 		seed_val = (seed_val * 1103515245 + 12345) & 0x7FFFFFFF
-		var noise := (float(seed_val % 2000) / 1000.0) - 1.0
-		var wave := sin(phase)
+		var noise := (float(seed_val % 2000) * 0.001) - 1.0
+		var wave := _lut_sin(turns)
 		if gritty:
 			wave = clampf(wave * 1.8, -1.0, 1.0)
 		_pack_sample(buf, i, (wave * (1.0 - noise_mix) + noise * noise_mix) * env * 0.75)
@@ -203,34 +249,52 @@ func _synth_sweep(start_freq: float, end_freq: float, duration: float, noise_mix
 
 
 func _synth_chord(freqs: Array, duration: float) -> AudioStreamWAV:
+	_ensure_lut()
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var inv_count := 1.0 / float(count)
 	var inv_n := 1.0 / maxf(1.0, float(freqs.size()))
+	var n_freqs := freqs.size()
+	var phases := PackedFloat32Array()
+	var deltas := PackedFloat32Array()
+	phases.resize(n_freqs)
+	deltas.resize(n_freqs)
+	for j in range(n_freqs):
+		phases[j] = 0.0
+		deltas[j] = float(freqs[j]) * inv_sr
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
-		var frac := float(i) / float(count)
-		var env := minf(1.0, frac * 12.0) * pow(1.0 - frac, 1.4)
+		var frac := float(i) * inv_count
+		var rem := 1.0 - frac
+		var env := minf(1.0, frac * 12.0) * rem * sqrt(rem)
 		var sum := 0.0
-		for f in freqs:
-			sum += sin(TAU * float(f) * t)
+		for j in range(n_freqs):
+			sum += _lut_sin(phases[j])
+			phases[j] += deltas[j]
 		_pack_sample(buf, i, sum * inv_n * env * 0.8)
 	return _make_wav(buf, false)
 
 
 func _synth_ambience(duration: float, rumble_freq: float, noise_mix: float) -> AudioStreamWAV:
+	_ensure_lut()
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var d_rumble := rumble_freq * inv_sr
+	var d_mod := 1.5 * inv_sr
+	var p_rumble := 0.0
+	var p_mod := 0.0
 	var seed_val := 9001
 	var prev := 0.0
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
 		seed_val = (seed_val * 1103515245 + 12345) & 0x7FFFFFFF
-		var raw_noise := (float(seed_val % 2000) / 1000.0) - 1.0
-		# Simple one-pole low-pass for crackle/whisper texture.
+		var raw_noise := (float(seed_val % 2000) * 0.001) - 1.0
 		prev = prev * 0.78 + raw_noise * 0.22
-		var rumble := sin(TAU * rumble_freq * t) * 0.5
-		var mod := 0.6 + 0.4 * sin(TAU * 1.5 * t)
+		var rumble := _lut_sin(p_rumble) * 0.5
+		var mod := 0.6 + 0.4 * _lut_sin(p_mod)
 		_pack_sample(buf, i, (rumble * (1.0 - noise_mix) + prev * noise_mix) * mod * 0.5)
+		p_rumble += d_rumble
+		p_mod += d_mod
 	return _make_wav(buf, true)

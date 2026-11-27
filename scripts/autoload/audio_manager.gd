@@ -1,7 +1,7 @@
 extends Node
 
 ## Central audio routing for eerie hellscape music, environmental ambience,
-## and visceral combat SFX.
+## multi-channel pooled SFX, and 3D spatial sound attenuation.
 ##
 ## Music and SFX ride their own buses (see `default_bus_layout.tres`) so
 ## settings can mix them independently, while intensity scaling shifts pitch
@@ -11,6 +11,8 @@ const SoundBank := preload("res://scripts/audio/sound_bank.gd")
 
 const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
+const SFX_POOL_SIZE: int = 6
+const SPATIAL_POOL_SIZE: int = 4
 
 enum Intensity {
 	CALM,
@@ -21,6 +23,10 @@ enum Intensity {
 var music_player: AudioStreamPlayer
 var sfx_player: AudioStreamPlayer
 var ambient_player: AudioStreamPlayer
+var sfx_pool: Array[AudioStreamPlayer] = []
+var spatial_pool: Array[AudioStreamPlayer3D] = []
+var _sfx_cursor: int = 0
+var _spatial_cursor: int = 0
 var sound_bank: RefCounted
 var current_intensity: Intensity = Intensity.CALM
 var current_music_set: int = 1
@@ -33,13 +39,26 @@ func _ready() -> void:
 	music_player.name = "MusicPlayer"
 	add_child(music_player)
 
-	sfx_player = AudioStreamPlayer.new()
-	sfx_player.name = "SfxPlayer"
-	add_child(sfx_player)
+	sfx_pool.clear()
+	for i in range(SFX_POOL_SIZE):
+		var vp := AudioStreamPlayer.new()
+		vp.name = "SfxPlayer" if i == 0 else "SfxVoice_%d" % i
+		add_child(vp)
+		sfx_pool.append(vp)
+	sfx_player = sfx_pool[0]
 
 	ambient_player = AudioStreamPlayer.new()
 	ambient_player.name = "AmbientPlayer"
 	add_child(ambient_player)
+
+	spatial_pool.clear()
+	for i in range(SPATIAL_POOL_SIZE):
+		var sp := AudioStreamPlayer3D.new()
+		sp.name = "SpatialVoice_%d" % i
+		sp.max_distance = 24.0
+		sp.unit_size = 4.0
+		add_child(sp)
+		spatial_pool.append(sp)
 
 	_assign_buses()
 
@@ -52,9 +71,14 @@ func stop_all() -> void:
 	if music_player != null:
 		music_player.stop()
 		music_player.stream = null
-	if sfx_player != null:
-		sfx_player.stop()
-		sfx_player.stream = null
+	for vp in sfx_pool:
+		if vp != null:
+			vp.stop()
+			vp.stream = null
+	for sp in spatial_pool:
+		if sp != null:
+			sp.stop()
+			sp.stream = null
 	if ambient_player != null:
 		ambient_player.stop()
 		ambient_player.stream = null
@@ -66,9 +90,18 @@ func _assign_buses() -> void:
 	if AudioServer.get_bus_index(MUSIC_BUS) != -1:
 		music_player.bus = MUSIC_BUS
 	if AudioServer.get_bus_index(SFX_BUS) != -1:
-		sfx_player.bus = SFX_BUS
+		for vp in sfx_pool:
+			vp.bus = SFX_BUS
+		for sp in spatial_pool:
+			sp.bus = SFX_BUS
 		if ambient_player != null:
 			ambient_player.bus = SFX_BUS
+
+
+func prewarm_set(set_number: int) -> int:
+	if sound_bank == null:
+		sound_bank = SoundBank.new()
+	return sound_bank.prewarm(set_number)
 
 
 func play_music(stream: AudioStream) -> void:
@@ -85,8 +118,10 @@ func stop_music() -> void:
 func play_sfx(stream: AudioStream) -> void:
 	if stream == null:
 		return
-	sfx_player.stream = stream
-	sfx_player.play()
+	var voice := _next_sfx_voice()
+	voice.stream = stream
+	voice.play()
+	sfx_player = voice
 
 
 func play_named_sfx(sfx_name: String) -> bool:
@@ -97,6 +132,24 @@ func play_named_sfx(sfx_name: String) -> bool:
 		return false
 	play_sfx(stream)
 	return true
+
+
+func play_spatial_sfx(sfx_name: String, world_pos: Vector3) -> bool:
+	if sound_bank == null:
+		sound_bank = SoundBank.new()
+	var stream: AudioStream = sound_bank.get_sfx_stream(sfx_name)
+	if stream == null or spatial_pool.is_empty():
+		return false
+	var voice: AudioStreamPlayer3D = spatial_pool[_spatial_cursor % spatial_pool.size()]
+	_spatial_cursor = (_spatial_cursor + 1) % spatial_pool.size()
+	voice.global_position = world_pos
+	voice.stream = stream
+	voice.play()
+	return true
+
+
+func play_whisper(world_pos: Vector3 = Vector3.ZERO) -> bool:
+	return play_spatial_sfx("whisper", world_pos)
 
 
 func play_set_music(set_number: int, intensity: Intensity = Intensity.CALM) -> void:
@@ -159,6 +212,17 @@ func apply_settings(settings: Dictionary) -> void:
 ## for the audio bus; the engine accepts -80 dB to 24 dB.
 static func volume_to_db(linear: float) -> float:
 	return clampf(linear_to_db(clampf(linear, 0.0, 4.0)), -80.0, 24.0)
+
+
+func _next_sfx_voice() -> AudioStreamPlayer:
+	for i in range(sfx_pool.size()):
+		var idx := (_sfx_cursor + i) % sfx_pool.size()
+		if not sfx_pool[idx].playing:
+			_sfx_cursor = (idx + 1) % sfx_pool.size()
+			return sfx_pool[idx]
+	var fallback := sfx_pool[_sfx_cursor % sfx_pool.size()]
+	_sfx_cursor = (_sfx_cursor + 1) % sfx_pool.size()
+	return fallback
 
 
 func _apply_intensity_pitch() -> void:

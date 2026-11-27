@@ -43,6 +43,9 @@ func test_clear_cache_regenerates_streams() -> void:
 
 
 func test_internal_synth_primitives_produce_bounded_pcm() -> void:
+	bank._ensure_lut()
+	assert_almost_eq(float(bank._lut_sin(0.25)), 1.0, 0.02)
+	assert_gte(int(bank.prewarm(1)), 9)
 	var buf := PackedByteArray()
 	buf.resize(4)
 	bank._pack_sample(buf, 0, 2.0)

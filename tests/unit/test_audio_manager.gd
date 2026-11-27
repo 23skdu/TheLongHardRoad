@@ -44,8 +44,16 @@ func test_stop_music() -> void:
 
 
 func test_named_sfx_set_music_intensity_and_ambient() -> void:
+	assert_gte(int(am.prewarm_set(1)), 9)
+	assert_eq(am.sfx_pool.size(), am.SFX_POOL_SIZE)
+	assert_eq(am.spatial_pool.size(), am.SPATIAL_POOL_SIZE)
+	assert_not_null(am._next_sfx_voice())
 	assert_true(am.play_named_sfx("punch"))
+	assert_true(am.play_named_sfx("coin_pickup"))
 	assert_false(am.play_named_sfx("unknown_sfx"))
+	assert_true(am.play_spatial_sfx("flame_ambience", Vector3(4.0, 1.0, 4.0)))
+	assert_false(am.play_spatial_sfx("unknown_sfx", Vector3.ZERO))
+	assert_true(am.play_whisper(Vector3(2.0, 1.0, 2.0)))
 	am.play_set_music(2, am.Intensity.CALM)
 	assert_not_null(am.music_player.stream)
 	assert_almost_eq(am.music_player.pitch_scale, 1.0, 0.001)
