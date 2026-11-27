@@ -11,14 +11,32 @@ func before_each() -> void:
 func test_nodes_created() -> void:
 	assert_not_null(am.music_player)
 	assert_not_null(am.sfx_player)
+	assert_ne(am.music_player, am.sfx_player)
 
 
-func test_play_null_safe() -> void:
+func test_play_music_sets_stream() -> void:
+	var gen := AudioStreamGenerator.new()
+	am.play_music(gen)
+	assert_eq(am.music_player.stream, gen)
+
+
+func test_play_sfx_sets_stream() -> void:
+	var gen := AudioStreamGenerator.new()
+	am.play_sfx(gen)
+	assert_eq(am.sfx_player.stream, gen)
+
+
+func test_play_null_is_ignored() -> void:
+	var gen := AudioStreamGenerator.new()
+	am.play_music(gen)
+	am.play_sfx(gen)
 	am.play_music(null)
 	am.play_sfx(null)
-	assert_true(true)
+	assert_eq(am.music_player.stream, gen)
+	assert_eq(am.sfx_player.stream, gen)
 
 
 func test_stop_music() -> void:
+	am.play_music(AudioStreamGenerator.new())
 	am.stop_music()
-	assert_true(true)
+	assert_false(am.music_player.playing)

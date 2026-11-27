@@ -23,7 +23,3 @@ func tick(delta: float) -> void:
 		timer -= delta
 		if timer < 0.0:
 			timer = 0.0
-
-
-func is_ready() -> bool:
-	return timer <= 0.0

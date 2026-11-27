@@ -15,9 +15,9 @@ func test_use_sets_cooldown() -> void:
 func test_tick_ready() -> void:
 	ms.use()
 	ms.tick(5.0)
-	assert_true(ms.is_ready())
+	assert_true(ms.can_use())
 
 func test_tick_partial() -> void:
 	ms.use()
 	ms.tick(2.0)
-	assert_false(ms.is_ready())
+	assert_false(ms.can_use())

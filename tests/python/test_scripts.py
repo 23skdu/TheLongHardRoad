@@ -25,6 +25,17 @@ class TestScripts(unittest.TestCase):
 		import check_deadcode
 		self.assertEqual(check_deadcode.main(), 0)
 
+	def test_check_parse_collects_scripts_and_tests(self):
+		import check_parse
+		targets = check_parse.collect_targets(ROOT)
+		self.assertTrue(targets)
+		self.assertTrue(all(t.endswith(".gd") for t in targets))
+		self.assertTrue(any(t.startswith("scripts/") for t in targets))
+		self.assertTrue(any(t.startswith("tests/") for t in targets))
+		self.assertFalse(any("addons/" in t or "venv/" in t for t in targets))
+		autoloads = check_parse.autoload_names(ROOT)
+		self.assertTrue({"GameManager", "AudioManager", "SceneManager"} <= autoloads)
+
 	def test_serve_web_importable(self):
 		import serve_web
 		self.assertTrue(hasattr(serve_web, "Handler"))

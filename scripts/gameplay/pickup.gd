@@ -19,12 +19,16 @@ func _init(t: Type, v: Variant = null) -> void:
 
 
 func apply_to(gm: Object) -> void:
+	if gm == null:
+		return
 	match type:
 		Type.COIN:
-			if gm != null and gm.has_method("add_coin"):
-				gm.add_coin(value)
+			if value is int and gm.has_method("add_coin"):
+				gm.add_coin(int(value))
 		Type.BODY_PART:
-			if gm != null and gm.has_method("reclaim_part"):
-				gm.reclaim_part(value)
-		_:
+			if value is int and gm.has_method("reclaim_part"):
+				gm.reclaim_part(int(value))
+		Type.EQUIPMENT, Type.AMMO:
+			# Applied by the equipment and ammo pickup flows once they are
+			# wired to the GameManager (see roadmap M3/M6). No-op for now.
 			pass
