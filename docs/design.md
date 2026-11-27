@@ -150,6 +150,25 @@ Hell.
 - Coins are stored as a single total with denomination weighting.
 - Coins may be spent on upgrades, items, or passage in later sets.
 
+## 5.6 Maze Landmarks and Pickups
+
+Maze corridors and the boss arena are dotted with small glowing objects that
+the player can walk over or interact with (`E`). Their color identifies their
+purpose:
+
+| Color | Object | Effect |
+| ----- | ------ | ------ |
+| Green cylinder | Ammunition pickup | +12 rounds of random ammo type |
+| Yellow cylinder | Health pickup | Restores 25 HP ("Soul Draught") |
+| Yellow beacon | Soul Shrine | Spend coins on blessings |
+| Cyan beacon | Checkpoint | Autosaves progress to slot 0 |
+| Purple beacon | Exit portal | Unlocks after level boss defeated |
+| Yellow-orange plaque | Lore clue | Carved obsidian plaque |
+| Gold/silver/copper cylinder | Coin drop | From defeated ghost's tongue |
+
+Green and yellow pickups are the two most common free-standing items found
+throughout every maze; green means ammunition, yellow means healing.
+
 ## 6. Combat
 
 - First-person shooter in the spirit of classic Doom: fast movement, hitscan

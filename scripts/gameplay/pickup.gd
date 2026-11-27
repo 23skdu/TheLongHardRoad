@@ -3,19 +3,26 @@ extends RefCounted
 ## Generic pickup covering coins, reclaimed body parts, Set 2 equipment
 ## (including the capstone Magic Spear), Set 3 past-life relics, and ammunition.
 
-enum Type {
-	COIN,
-	BODY_PART,
-	EQUIPMENT,
-	AMMO,
-	RELIC,
-}
+class Type:
+	const COIN := 0
+	const BODY_PART := 1
+	const EQUIPMENT := 2
+	const AMMO := 3
+	const RELIC := 4
+	const HEALTH := 5
+	const HEAL := 5
 
-var type: Type = Type.COIN
+	static func values() -> Array[int]:
+		return [COIN, BODY_PART, EQUIPMENT, AMMO, RELIC, HEALTH]
+
+	static func size() -> int:
+		return 6
+
+var type: int = Type.COIN
 var value: Variant = null
 
 
-func _init(t: Type, v: Variant = null) -> void:
+func _init(t: int = Type.COIN, v: Variant = null) -> void:
 	type = t
 	value = v
 
@@ -50,3 +57,13 @@ func apply_to(gm: Object) -> void:
 		Type.RELIC:
 			if value is int and gm.has_method("reclaim_relic"):
 				gm.reclaim_relic(int(value))
+		Type.HEALTH:
+			var amount: float = 0.0
+			if value is int or value is float:
+				amount = float(value)
+			elif value is Dictionary:
+				var amt_val: Variant = value.get("amount", 0.0)
+				if amt_val is int or amt_val is float:
+					amount = float(amt_val)
+			if amount > 0.0 and "vitals" in gm and gm.vitals != null and gm.vitals.has_method("heal"):
+				gm.vitals.heal(amount)

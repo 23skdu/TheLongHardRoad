@@ -74,6 +74,11 @@ func test_apply_to_null_target_is_safe() -> void:
 	assert_eq(pickup.value, 5)
 
 
+func test_pickup_type_values_are_available() -> void:
+	var vals: Array = Pickup.Type.values()
+	assert_eq(vals.size(), Pickup.Type.size())
+	assert_true(vals.has(Pickup.Type.HEALTH))
+
 func test_past_life_relic_pickup_and_malformed_ignored() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
 	Pickup.new(Pickup.Type.RELIC, PastLifeRelics.Relic.SIGNET_RING).apply_to(gm)

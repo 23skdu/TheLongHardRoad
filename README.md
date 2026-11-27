@@ -39,6 +39,18 @@ and Magic Spear, uncover who betrayed you, and walk out of Hell.
 | Save Screenshot | `F12` (or Pause menu) | Pause menu |
 | Switch Theme Song | Main Menu bottom-left bar | UI focus |
 
+## In-Maze Objects
+
+Color-coded pickups and beacons guide you through every maze:
+
+- **Green cylinders** — ammunition pickups (+12 rounds).
+- **Yellow cylinders** — health pickups (restore 25 HP).
+- **Yellow beacons** — Soul Shrines (spend coins on blessings).
+- **Cyan beacons** — checkpoints (autosave).
+- **Purple beacons** — exit portals (unseal after the boss).
+- **Yellow-orange plaques** — lore clues.
+- **Gold/silver/copper cylinders** — coins dropped by defeated ghosts.
+
 ## Quick Start
 
 Requires Godot `4.7.2` and Python `3.10+`:

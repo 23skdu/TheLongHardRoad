@@ -25,7 +25,7 @@ enum AIState {
 }
 
 const ARCHETYPES: Dictionary = {
-	"ghost": {"type": EnemyType.GHOST, "name": "Lost Ghost", "health": 24.0, "damage": 5.0, "speed": 3.0, "range": 2.1, "sight": 14.0, "ranged": false, "cooldown": 1.1},
+	"ghost": {"type": EnemyType.GHOST, "name": "Lost Ghost", "health": 24.0, "damage": 3.0, "speed": 2.4, "range": 1.8, "sight": 10.0, "ranged": false, "cooldown": 1.5},
 	"flame_imp": {"type": EnemyType.FLAME_IMP, "name": "Flame Imp", "health": 40.0, "damage": 9.0, "speed": 3.6, "range": 10.0, "sight": 16.0, "ranged": true, "cooldown": 1.3},
 	"bone_stalker": {"type": EnemyType.BONE_STALKER, "name": "Bone Stalker", "health": 55.0, "damage": 13.0, "speed": 4.4, "range": 2.2, "sight": 15.0, "ranged": false, "cooldown": 0.9},
 	"hellhound": {"type": EnemyType.HELLHOUND, "name": "Hellhound", "health": 45.0, "damage": 12.0, "speed": 5.5, "range": 2.4, "sight": 17.0, "ranged": false, "cooldown": 0.8},

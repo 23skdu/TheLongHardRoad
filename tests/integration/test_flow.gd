@@ -25,7 +25,7 @@ func test_main_menu_scene_loads_with_skull_emblem_and_controls() -> void:
 	assert_eq(String(menu.name), "MainMenu")
 	var btn = menu.get_node_or_null("StartButton")
 	assert_not_null(btn)
-	assert_eq(btn.text, "Descend")
+	assert_eq(btn.text, "Ascent To Live Again")
 	assert_true(btn.pressed.is_connected(menu._on_start_pressed))
 	assert_not_null(menu.get_node_or_null("SkullEmblem"))
 	var ver_lbl = menu.get_node_or_null("VersionLabel")

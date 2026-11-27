@@ -21,7 +21,7 @@ func test_fuzz_menu_instantiation_is_stable() -> void:
 		assert_eq(menu.get_script(), script)
 		var btn = menu.get_node_or_null("StartButton")
 		assert_not_null(btn)
-		assert_eq(btn.text, "Descend")
+		assert_eq(btn.text, "Ascent To Live Again")
 		assert_true(btn.pressed.is_connected(menu._on_start_pressed))
 		var bg = menu.get_node_or_null("Background")
 		assert_not_null(bg)

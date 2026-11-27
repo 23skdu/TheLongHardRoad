@@ -395,14 +395,23 @@ func _spawn_landmarks() -> void:
 	var pickup_cells: Array = maze_data.get("pickup_cells", [])
 	for i in range(pickup_cells.size()):
 		var pos := cell_to_world(pickup_cells[i])
-		var ammo_t := i % Ammo.Type.values().size()
-		var node := _spawn_beacon("AmmoPickup_%d" % i, pos, Color(0.35, 0.92, 0.35))
-		pickup_markers.append({
-			"pos": pos,
-			"pickup": Pickup.new(Pickup.Type.AMMO, {"type": ammo_t, "amount": 12}),
-			"collected": false,
-			"node": node,
-		})
+		if i % 2 == 1:
+			var node := _spawn_beacon("HealthPickup_%d" % i, pos, Color(1.0, 0.90, 0.20))
+			pickup_markers.append({
+				"pos": pos,
+				"pickup": Pickup.new(Pickup.Type.HEALTH, 25.0),
+				"collected": false,
+				"node": node,
+			})
+		else:
+			var ammo_t := i % Ammo.Type.values().size()
+			var node := _spawn_beacon("AmmoPickup_%d" % i, pos, Color(0.35, 0.92, 0.35))
+			pickup_markers.append({
+				"pos": pos,
+				"pickup": Pickup.new(Pickup.Type.AMMO, {"type": ammo_t, "amount": 12}),
+				"collected": false,
+				"node": node,
+			})
 
 
 func _spawn_beacon(beacon_name: String, pos: Vector3, color: Color) -> MeshInstance3D:
