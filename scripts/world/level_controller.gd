@@ -22,6 +22,7 @@ const PlayerController := preload("res://scripts/world/player_controller.gd")
 const EnemyActor := preload("res://scripts/world/enemy_actor.gd")
 const ProjectilePool := preload("res://scripts/world/projectile_pool.gd")
 const HudOverlay := preload("res://scripts/presentation/hud_overlay.gd")
+const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
 
 signal level_completed(next_scene_path: String)
 
@@ -480,6 +481,7 @@ func _setup_hud() -> void:
 	hud.main_menu_requested.connect(_on_main_menu_requested)
 	hud.upgrade_purchased.connect(_on_upgrade_purchased)
 	hud.save_requested.connect(_on_save_requested)
+	hud.screenshot_requested.connect(_on_screenshot_requested)
 	hud.set_minimap_data(maze_data["grid"], maze_data["spawn"], maze_data["boss_cell"])
 	_last_player_cell = maze_data["spawn"]
 	_refresh_hud()
@@ -712,6 +714,23 @@ func _on_save_requested(slot: int) -> void:
 		gm_ref.save_to_slot(slot)
 
 
+func take_screenshot(dir_path: String = ScreenshotCapture.DEFAULT_DIR, prefix: String = "") -> Dictionary:
+	var chosen_prefix := prefix if prefix.strip_edges() != "" else "set%d_level%d" % [set_number, level_number]
+	var res: Dictionary = ScreenshotCapture.capture_viewport(get_viewport(), dir_path, chosen_prefix)
+	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
+		audio_ref.play_named_sfx("ui_click")
+	if hud != null:
+		if bool(res.get("ok", false)):
+			hud.show_banner("Screenshot saved: %s" % str(res.get("filename", "")), 3.0)
+		else:
+			hud.show_banner("Screenshot capture unavailable in headless mode.", 2.5)
+	return res
+
+
+func _on_screenshot_requested() -> void:
+	take_screenshot()
+
+
 func _refresh_hud() -> void:
 	if hud == null:
 		return
@@ -754,6 +773,8 @@ func _physics_process(delta: float) -> void:
 		var show_codex: bool = not bool(hud.codex_panel.visible)
 		hud.toggle_codex(show_codex)
 		player.set_mouse_captured(not show_codex)
+	if InputMap.has_action("screenshot") and Input.is_action_just_pressed("screenshot"):
+		take_screenshot()
 
 	if gm_ref != null and gm_ref.game_state != null and not gm_ref.game_state.is_playing():
 		return

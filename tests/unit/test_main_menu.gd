@@ -52,3 +52,5 @@ func test_start_button_and_extra_controls_are_wired() -> void:
 	assert_false(menu.settings_backdrop.visible)
 	assert_true(btn.visible)
 	menu._set_primary_menu_visible(true)
+	var shot_res: Dictionary = menu.capture_menu_screenshot("user://test_mm_shots")
+	assert_true(shot_res.has("ok"))

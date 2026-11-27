@@ -18,6 +18,7 @@ signal retry_requested
 signal main_menu_requested
 signal upgrade_purchased(upgrade_id: String)
 signal save_requested(slot: int)
+signal screenshot_requested
 
 var gm_ref: Object = null
 var audio_ref: Object = null
@@ -338,6 +339,10 @@ func _build_pause_panel() -> void:
 	_add_button(box, "SaveBtn", "Quick Save (Slot 1)", func() -> void:
 		save_requested.emit(1)
 		show_banner("Progress saved to Slot 1.")
+	)
+	_add_button(box, "ScreenshotBtn", "Save Screenshot (F12)", func() -> void:
+		hide_all_modals()
+		screenshot_requested.emit()
 	)
 	_add_button(box, "CodexBtn", "Memory & Lore Codex", func() -> void:
 		toggle_codex(true)

@@ -60,6 +60,7 @@ func test_modals_accessibility_and_settings_sliders() -> void:
 	hud.toggle_pause(true)
 	assert_true(hud.pause_panel.visible)
 	assert_true(hud.modal_backdrop.visible)
+	assert_not_null(hud.pause_panel.get_node_or_null("Content/ScreenshotBtn"))
 	# Opening Settings from Pause must hide Pause so menus never overlap.
 	hud.toggle_settings(true)
 	assert_true(hud.settings_panel.visible)

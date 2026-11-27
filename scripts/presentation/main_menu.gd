@@ -7,6 +7,7 @@ extends Control
 const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
 const BuildInfo := preload("res://scripts/gameplay/build_info.gd")
+const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
 
 @onready var start_button: Button = $StartButton
 
@@ -213,3 +214,12 @@ func _on_sfx_changed(val: float) -> void:
 func _on_colorblind_changed(enabled: bool) -> void:
 	if has_node("/root/GameManager"):
 		get_node("/root/GameManager").settings_store.set_setting("colorblind", enabled)
+
+
+func capture_menu_screenshot(dir_path: String = ScreenshotCapture.DEFAULT_DIR) -> Dictionary:
+	return ScreenshotCapture.capture_viewport(get_viewport(), dir_path, "main_menu")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if InputMap.has_action("screenshot") and event.is_action_pressed("screenshot"):
+		capture_menu_screenshot()

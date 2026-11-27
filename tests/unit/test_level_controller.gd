@@ -81,6 +81,9 @@ func test_interact_clues_pickups_world_drops_boss_defeat_and_exit() -> void:
 	assert_eq(level.interact_nearby(), "shrine")
 	level._on_upgrade_purchased("heal_pack")
 	level._on_save_requested(1)
+	var shot_res: Dictionary = level.take_screenshot("user://test_lc_shots", "lc")
+	assert_true(shot_res.has("ok"))
+	level._on_screenshot_requested()
 
 	level.boss_actor.receive_damage(1000.0, gm)
 	assert_true(level.exit_unlocked)
