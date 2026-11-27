@@ -1,8 +1,14 @@
 extends RefCounted
 
-## Validates level transitions within 3 sets of 6.
+## Validates level transitions within 3 sets of 6 and builds scene paths.
 
 const LevelValidator := preload("res://scripts/gameplay/level_validator.gd")
+
+
+static func scene_path(set_num: int, level_num: int) -> String:
+	if not is_valid(set_num, level_num):
+		return ""
+	return "res://scenes/set%d_level%d.tscn" % [set_num, level_num]
 
 
 static func next_path(current_set: int, current_level: int) -> String:
@@ -15,7 +21,7 @@ static func next_path(current_set: int, current_level: int) -> String:
 		s += 1
 	if s > 3:
 		return ""
-	return "res://scenes/set%d_level%d.tscn" % [s, l]
+	return scene_path(s, l)
 
 
 static func is_valid(set: int, level: int) -> bool:
