@@ -367,7 +367,7 @@ or only partially realized in runtime gameplay:
     `play_whisper`) for attenuated corridor whispers and flames.
 - [ ] **True screen-space heat distortion & Hell ceiling/skybox (`design.md`
   §2):**
-  - [ ] Sample `hint_screen_texture` in `shaders/heat_haze.gdshader` for real
+  - [x] Sample `hint_screen_texture` in `shaders/heat_haze.gdshader` for real
     refractive heat shimmer rather than a flat color vignette overlay.
   - [ ] Add oppressive obsidian/magma ceiling geometry or fiery hell sky dome
     above maze corridors.
@@ -400,13 +400,11 @@ by profiling the current codebase:
      Connect HUD refreshes to state/combat signals, cache the level title once,
      and bake maze walls into a static `ImageTexture` redrawn only when the
      player changes cells.
-3. - [ ] **Cache shared `Mesh` and `StandardMaterial3D` resources in
-     `HellMaterials` (`scripts/world/hell_materials.gd:47`,
-     `player_controller.gd:104-130`, `enemy_actor.gd:173-227`).** Currently
-     `refresh_view_model()` allocates 4 new `StandardMaterial3D` instances on
-     every weapon switch/boss kill, and each `EnemyActor`/`Projectile` creates
-     unshared meshes/materials, breaking GPU batching and causing WebGL/Vulkan
-     pipeline stalls. Key and reuse shared archetype materials and meshes.
+3. - [x] **Cache shared `Mesh` and `StandardMaterial3D` resources in
+     `HellMaterials` (`scripts/world/hell_materials.gd`).** Added static
+     caches for materials, baked textures, and primitive meshes (`BoxMesh`,
+     `CapsuleMesh`, `CylinderMesh`, `SphereMesh`) so view models, enemies, and
+     projectiles reuse shared GPU resources with zero per-spawn allocations.
 4. - [ ] **Object-pool `Projectile` nodes and hit particle bursts
      (`scripts/world/player_controller.gd:264-275`,
      `scripts/world/projectile.gd:97-99`).** Rapid-fire Plasma Rifle (`0.16s`
@@ -424,14 +422,12 @@ by profiling the current codebase:
      (`scripts/audio/sound_bank.gd`).** Replaced inner-loop `sin()`/`pow()`
      calls with a 1024-entry sine LUT + phase accumulators and added
      `SoundBank.prewarm()` / `AudioManager.prewarm_set()` for load-time warming.
-7. - [ ] **Replace per-fragment procedural noise/SDFs with baked tileable
+7. - [x] **Replace per-fragment procedural noise/SDFs with baked tileable
      textures in 3D shaders (`shaders/hell_flame_wall.gdshader`,
-     `obsidian_floor.gdshader`, `bone_pillar.gdshader`).** Evaluating 2-octave
-     2D value noise (8 hashes) plus 5 skull SDF `length()`/`smoothstep()` calls
-     per screen pixel is expensive at 1080p on WebGL/integrated GPUs. Bake
-     static skull relief and obsidian crack masks once into 256×256 tileable
-     `ImageTexture`s and keep only lightweight UV scroll + flicker in fragment
-     shaders.
+     `obsidian_floor.gdshader`, `bone_pillar.gdshader`).** Static skull relief,
+     obsidian crack, and bone grain masks are now baked once into cached
+     128×128 tileable `ImageTexture`s in `HellMaterials`, leaving only light UV
+     scrolling and emission flicker per fragment.
 8. - [ ] **Optimize dynamic arena lighting & distance culling
      (`scripts/world/level_controller.gd:173-179`).** Cap overlapping
      `OmniLight3D` nodes to 2–3 key lights per boss arena with
