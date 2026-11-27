@@ -1,5 +1,5 @@
 # The Long Hard Road - Godot 4.7.2 Project Makefile
-# Build, test, lint, asset verification, and release automation.
+# Build, test, lint, asset verification, security checks, and release automation.
 
 SHELL := /bin/bash
 
@@ -41,9 +41,10 @@ PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_de
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
-	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python \
-	lint lint-gd lint-python lint-docs fmt fmt-check check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-orphans check-layout deadcode install-hooks \
-	build build-web build-linux serve-web \
+	test test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
+	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
+	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-orphans check-layout check-secrets deadcode install-hooks \
+	build build-web build-linux build-all smoke-web serve-web \
 	clean clean-all
 
 all: check
@@ -74,32 +75,36 @@ help:
 	@echo "  test-runner       Run custom headless SceneTree test runner (scripts/run_tests.gd)"
 	@echo "  test-scripts      Run unified test script (scripts/run_tests.sh)"
 	@echo "  test-python       Run Python utility unit tests (tests/python)"
+	@echo "  test-python-cov   Run Python utility tests with 100% statement coverage gate"
 	@echo "  check-orphans     Run the GUT suite with the post-run orphan guard (fails on any orphan)"
 	@echo ""
 	@echo "Linting & Verification:"
-	@echo "  check             Run check-godot, lint, deadcode, coverage gates, GDScript parse gate, check-assets, test-python, and orphan-guarded test suite"
+	@echo "  check             Run full local/CI verification gate (lint, secrets, deadcode, 100% coverage gates, parse gate, assets/favicon, Python 100% coverage, orphan-guarded GUT suite)"
 	@echo "  ci                Alias for check (mirrors CI verification gate)"
-	@echo "  deadcode          Scan scripts for duplicate basenames"
+	@echo "  deadcode          Scan for duplicate basenames, orphaned .import files, unwired scripts, and unused private helpers"
 	@echo "  check-coverage    Verify core scripts referenced by GUT unit tests"
 	@echo "  check-unit-coverage  Alias for check-coverage"
 	@echo "  check-fuzz-coverage  Verify every core script is fuzz-tested"
 	@echo "  check-func-coverage  Verify every function in scripts/ is called by a test"
-	@echo "  check-parse      Parse every GDScript file (catches silently dropped test scripts)"
-	@echo "  check-assets      Verify PNG asset alpha channels"
+	@echo "  check-parse       Parse every GDScript file (catches silently dropped test scripts)"
+	@echo "  check-assets      Verify PNG alpha channels and high-res (>=256px) bloody skull favicon.ico"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
+	@echo "  check-secrets     Scan tracked files for accidental secrets or private keys"
 	@echo "  install-hooks     Install git pre-commit hook (.githooks/pre-commit)"
-	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint"
+	@echo "  lint              Run Python syntax checks and optional gdlint/markdownlint/actionlint"
 	@echo "  lint-gd           Run gdlint on scripts/ and tests/ (if installed)"
 	@echo "  lint-python       Byte-compile Python utility scripts under scripts/"
 	@echo "  lint-docs         Lint Markdown docs with markdownlint (if installed)"
+	@echo "  lint-workflows    Lint GitHub Actions workflows with actionlint (if installed)"
 	@echo "  fmt               Format GDScript files with gdformat (if installed)"
 	@echo "  fmt-check         Check GDScript formatting with gdformat --check (if installed)"
 	@echo ""
 	@echo "Build & Export:"
 	@echo "  build             Export Web build (default release artifact)"
-	@echo "  build-web         Export Web build and inject pinned coi-serviceworker.js"
+	@echo "  build-web         Export Web build with high-res favicon.ico and pinned coi-serviceworker.js"
 	@echo "  build-linux       Export Linux x86_64 release build"
 	@echo "  build-all         Export Web and Linux builds"
+	@echo "  smoke-web         Smoke-test exported Web artifacts and favicon.ico"
 	@echo "  serve-web         Serve $(WEB_DIR) locally with COOP/COEP headers on :8080"
 	@echo ""
 	@echo "Cleanup:"
@@ -210,14 +215,19 @@ test-scripts: check-godot deps import
 test-python:
 	"$(PYTHON)" -m unittest discover -s tests/python -v
 
-lint: lint-python lint-gd
+test-python-cov: deps-python
+	"$(PYTHON)" -m coverage erase
+	"$(PYTHON)" -m coverage run -m unittest discover -s tests/python -v
+	"$(PYTHON)" -m coverage report --fail-under=100
 
-analyze: lint-python lint-gd lint-docs
+lint: lint-python lint-gd lint-docs lint-workflows
+
+analyze: lint-python lint-gd lint-docs lint-workflows
 	@echo "Static analysis complete."
 
 brew-deps:
 	@if command -v brew >/dev/null 2>&1; then \
-		brew install gdtoolkit markdownlint-cli python@3.12; \
+		brew install gdtoolkit markdownlint-cli actionlint python@3.12; \
 	else \
 		echo "Homebrew not found; skipping."; \
 	fi
@@ -237,13 +247,14 @@ lint-gd:
 lint-docs:
 	@if [ -n "$(MARKDOWNLINT)" ]; then \
 		echo "Running markdownlint..."; \
-		$(MARKDOWNLINT) README.md docs/*.md; \
+		$(MARKDOWNLINT) README.md CONTRIBUTING.md docs/*.md; \
 	else \
 		echo "markdownlint not found; skipping Markdown lint."; \
 	fi
 
 lint-workflows:
 	@if command -v actionlint >/dev/null 2>&1; then \
+		echo "Running actionlint..."; \
 		actionlint; \
 	else \
 		echo "actionlint not found; skipping workflow lint."; \
@@ -264,7 +275,7 @@ fmt-check:
 		echo "gdformat not found; skipping GDScript format check."; \
 	fi
 
-check-assets:
+check-assets: deps-python
 	$(PYTHON) scripts/check_bg.py
 
 check-layout:
@@ -283,6 +294,14 @@ check-layout:
 	fi; \
 	echo "PASS: all non-test GDScript files are under scripts/."
 
+check-secrets:
+	@echo "Scanning tracked files for accidental secrets or private keys..."
+	@if git grep -nE 'BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}' -- ':!Makefile' ':!.github/*' >/dev/null 2>&1; then \
+		echo "FAIL: potential secret or private key pattern detected!"; \
+		exit 1; \
+	fi
+	@echo "PASS: no secret patterns detected."
+
 check-unit-coverage: check-coverage
 
 check-coverage:
@@ -297,9 +316,9 @@ check-func-coverage:
 	@echo "Checking that every function in scripts/ is called by a test..."
 	$(PYTHON) scripts/check_func_coverage.py
 
-check-parse:
+check-parse: check-godot deps import
 	@echo "Parsing every GDScript file (a file that fails to parse silently drops its tests)..."
-	$(PYTHON) scripts/check_parse.py
+	GODOT="$(GODOT)" $(PYTHON) scripts/check_parse.py
 
 check-orphans: test
 	@echo "Orphan check passed: GUT post-run guard found 0 orphans."
@@ -314,7 +333,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps-python lint-python lint-docs check-layout deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse check-assets test-python test-unit test-fuzz test-regression check-orphans
+check: check-godot deps-python lint-python lint-gd lint-docs lint-workflows check-layout check-secrets deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse check-assets test-python-cov check-orphans
 	@echo "=========================================================="
 	@echo "  The Long Hard Road local verification passed!"
 	@echo "=========================================================="
@@ -326,14 +345,24 @@ build: build-web
 build-web: check-godot templates prep-build import
 	@mkdir -p "$(WEB_DIR)"
 	"$(GODOT)" --headless --export-release "Web" "$(WEB_DIR)/index.html"
-	@cp -f assets/icon.png "$(WEB_DIR)/favicon.ico" 2>/dev/null || true
+	@cp -f assets/favicon.ico "$(WEB_DIR)/favicon.ico"
 	@touch "$(WEB_DIR)/.nojekyll"
 	$(CURL) -fsSL -o "$(WEB_DIR)/coi-serviceworker.js" "$(COI_SW_URL)"
 	@echo "$(COI_SW_SHA256)  $(WEB_DIR)/coi-serviceworker.js" | sha256sum -c -
 	@if ! grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html"; then \
 		sed -i 's|<head>|<head><script src="coi-serviceworker.js"></script>|g' "$(WEB_DIR)/index.html"; \
 	fi
+	@if ! grep -q 'favicon.ico' "$(WEB_DIR)/index.html"; then \
+		sed -i 's|<head>|<head><link rel="icon" type="image/x-icon" href="favicon.ico" />|g' "$(WEB_DIR)/index.html"; \
+	fi
 	@echo "Web build exported to $(WEB_DIR)/"
+
+smoke-web: deps-python
+	@test -f "$(WEB_DIR)/index.html" || { echo "FAIL: missing $(WEB_DIR)/index.html"; exit 1; }
+	@test -f "$(WEB_DIR)/coi-serviceworker.js" || { echo "FAIL: missing coi-serviceworker.js"; exit 1; }
+	@grep -q 'coi-serviceworker.js' "$(WEB_DIR)/index.html" || { echo "FAIL: coi-serviceworker.js not injected"; exit 1; }
+	@grep -q 'favicon.ico' "$(WEB_DIR)/index.html" || { echo "FAIL: favicon.ico link missing"; exit 1; }
+	@"$(PYTHON)" -c "import sys; sys.path.insert(0, 'scripts'); import check_bg; from PIL import Image; errs = check_bg.check_favicon('$(WEB_DIR)', Image); assert not errs, errs; print('PASS: web build smoke check (including high-res favicon.ico)')"
 
 build-linux: check-godot templates prep-build import
 	@mkdir -p "$(LINUX_DIR)"
@@ -348,7 +377,7 @@ serve-web:
 	@WEB_DIR="$(WEB_DIR)" "$(PYTHON)" scripts/serve_web.py
 
 clean:
-	rm -rf "$(BUILD_DIR)" builds build_info.json
+	rm -rf "$(BUILD_DIR)" builds build_info.json .coverage
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
 
 clean-all: clean

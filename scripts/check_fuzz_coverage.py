@@ -8,7 +8,7 @@ import os
 import sys
 
 
-def core_scripts(root):
+def core_scripts(root: str) -> list:
 	scripts_dir = os.path.join(root, "scripts")
 	scripts = []
 	for dirpath, dirnames, files in os.walk(scripts_dir):
@@ -23,7 +23,7 @@ def core_scripts(root):
 	return sorted(scripts)
 
 
-def fuzz_text(root):
+def fuzz_text(root: str) -> str:
 	fuzz_dir = os.path.join(root, "tests", "fuzz")
 	text = ""
 	if os.path.isdir(fuzz_dir):
@@ -34,8 +34,7 @@ def fuzz_text(root):
 	return text
 
 
-def main() -> int:
-	root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def check_root(root: str) -> int:
 	targets = core_scripts(root)
 	text = fuzz_text(root)
 
@@ -47,6 +46,11 @@ def main() -> int:
 		return 1
 	print("PASS: fuzz coverage present for all %d core scripts" % len(targets))
 	return 0
+
+
+def main() -> int:
+	root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+	return check_root(root)
 
 
 if __name__ == "__main__":

@@ -16,8 +16,8 @@ each boss holds one piece of what you lost. To become whole again — and to
 find out who you were — you must fight through the fire, reclaim yourself
 piece by piece, and face whatever waits at the very end.
 
-Only after 666 levels (three sets of six) are you ready to walk **the long
-hard road out of Hell**.
+Only after **three sets of six (6-6-6 — 18 levels total)** are you ready to
+walk **the long hard road out of Hell**.
 
 ## 2. Setting and Atmosphere
 
@@ -153,7 +153,8 @@ out of Hell. Final trials and the ultimate ascent.
 ## 9. Technical Foundation
 
 - **Engine:** Godot 4.7.2 (Forward Plus rendering).
-- **Testing:** 100% Godot unit test coverage via GUT.
+- **Testing:** 100% Godot script, function, and fuzz coverage via GUT (with
+  0-orphan memory leak enforcement) plus 100% Python utility statement coverage.
 - **Quality gates:** DevSecOps practices — CI verification, linting, dead-code
   checks, layout checks, and coverage gates (see `docs/roadmap.md`).
 - **Targets:** Web, Linux, and additional platforms via export presets.

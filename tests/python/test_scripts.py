@@ -1,6 +1,12 @@
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
+
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCRIPTS = os.path.join(ROOT, "scripts")
@@ -8,24 +14,103 @@ if SCRIPTS not in sys.path:
 	sys.path.insert(0, SCRIPTS)
 
 
+class _DummyProc:
+	def __init__(self, returncode=0, stdout="", stderr=""):
+		self.returncode = returncode
+		self.stdout = stdout
+		self.stderr = stderr
+
+
 class TestScripts(unittest.TestCase):
-	def test_check_bg(self):
+	def setUp(self):
+		self.tmpdir = tempfile.mkdtemp(prefix="tlhr_pytests_")
+
+	def tearDown(self):
+		shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+	def _write(self, rel, content=""):
+		path = os.path.join(self.tmpdir, rel)
+		os.makedirs(os.path.dirname(path), exist_ok=True)
+		with open(path, "w", encoding="utf-8") as fh:
+			fh.write(content)
+		return path
+
+	def test_check_bg_pass_and_failure_branches(self):
 		import check_bg
+
 		self.assertEqual(check_bg.main(), 0)
 
-	def test_check_coverage(self):
+		# Missing PIL returns 0 gracefully.
+		real_import = __import__
+
+		def broken_import(name, *args, **kwargs):
+			if name == "PIL":
+				raise ImportError("no pillow")
+			return real_import(name, *args, **kwargs)
+
+		with mock.patch("builtins.__import__", side_effect=broken_import):
+			self.assertIsNone(check_bg._load_pil())
+		with mock.patch.object(check_bg, "_load_pil", return_value=None):
+			self.assertEqual(check_bg.check_assets(self.tmpdir), 0)
+
+		# Missing favicon fails.
+		assets = os.path.join(self.tmpdir, "assets")
+		os.makedirs(assets, exist_ok=True)
+		self._write("assets/readme.txt", "ignored")
+		self.assertEqual(check_bg.check_assets(assets), 1)
+
+		# Non-ICO file named favicon.ico fails.
+		rgba = Image.new("RGBA", (32, 32), (255, 0, 0, 255))
+		rgba.save(os.path.join(assets, "favicon.ico"), format="PNG")
+		self.assertEqual(check_bg.check_assets(assets), 1)
+
+		# Low-res ICO (<256) fails.
+		rgba.save(os.path.join(assets, "favicon.ico"), format="ICO", sizes=[(32, 32)])
+		self.assertEqual(check_bg.check_assets(assets), 1)
+
+		# Corrupt ICO fails.
+		self._write("assets/favicon.ico", "not-an-image")
+		self.assertEqual(check_bg.check_assets(assets), 1)
+
+		# Valid high-res ICO + RGB PNG (no alpha) + corrupt PNG fails.
+		big = Image.new("RGBA", (256, 256), (255, 0, 0, 255))
+		big.save(os.path.join(assets, "favicon.ico"), format="ICO", sizes=[(256, 256), (32, 32)])
+		rgb = Image.new("RGB", (16, 16), (10, 20, 30))
+		rgb.save(os.path.join(assets, "opaque.png"), format="PNG")
+		self._write("assets/corrupt.png", "broken")
+		self.assertEqual(check_bg.check_assets(assets), 1)
+
+	def test_check_coverage_pass_and_fail(self):
 		import check_coverage
+
 		self.assertEqual(check_coverage.main(), 0)
+		self._write("scripts/testing/helper.gd", "extends RefCounted\n")
+		self._write("scripts/run_tests.gd", "extends SceneTree\n")
+		self._write("scripts/gameplay/covered.gd", "extends RefCounted\n")
+		self._write("scripts/gameplay/uncovered.gd", "extends RefCounted\n")
+		self._write("tests/unit/test_covered.gd", 'load("res://scripts/gameplay/covered.gd")\n')
+		self._write("tests/unit/notes.txt", "ignore")
+		self.assertEqual(check_coverage.check_root(self.tmpdir), 1)
+		os.remove(os.path.join(self.tmpdir, "scripts/gameplay/uncovered.gd"))
+		self.assertEqual(check_coverage.check_root(self.tmpdir), 0)
 
-	def test_check_fuzz_coverage(self):
+	def test_check_fuzz_coverage_pass_and_fail(self):
 		import check_fuzz_coverage
-		self.assertEqual(check_fuzz_coverage.main(), 0)
 
-	def test_check_func_coverage(self):
+		self.assertEqual(check_fuzz_coverage.main(), 0)
+		self._write("scripts/testing/guard.gd", "extends RefCounted\n")
+		self._write("scripts/gameplay/a.gd", "extends RefCounted\n")
+		self._write("scripts/gameplay/b.gd", "extends RefCounted\n")
+		self._write("tests/fuzz/test_a_fuzz.gd", 'load("res://scripts/gameplay/a.gd")\n')
+		self._write("tests/fuzz/readme.txt", "ignored")
+		self.assertEqual(check_fuzz_coverage.check_root(self.tmpdir), 1)
+		os.remove(os.path.join(self.tmpdir, "scripts/gameplay/b.gd"))
+		self.assertEqual(check_fuzz_coverage.check_root(self.tmpdir), 0)
+
+	def test_check_func_coverage_pass_and_fail(self):
 		import check_func_coverage
+
 		self.assertEqual(check_func_coverage.main(), 0)
-		# The orphan guard is a test helper wired up by the Makefile, so it
-		# is not part of the script function sweep.
 		targets = [rel for rel, _, _ in check_func_coverage.iter_script_functions(ROOT)]
 		self.assertFalse(any("testing/" in rel for rel in targets))
 		self.assertTrue(any(rel.startswith("scripts/") for rel in targets))
@@ -33,12 +118,46 @@ class TestScripts(unittest.TestCase):
 		self.assertIn("apply_to", functions)
 		self.assertIn("_ready", functions)
 
-	def test_check_deadcode(self):
+		self._write("scripts/testing/ignored.gd", "func nope() -> void:\n\tpass\n")
+		self._write("scripts/run_tests.gd", "func ignored() -> void:\n\tpass\n")
+		self._write("scripts/a.gd", "func _ready() -> void:\n\tpass\nfunc tested() -> void:\n\tpass\nfunc missed() -> void:\n\tpass\n")
+		self._write("scripts/b.gd", "func orphan_fn() -> void:\n\tpass\n")
+		self._write("tests/unit/test_a.gd", 'load("res://scripts/a.gd")\ntested()\n')
+		self._write("tests/unit/ignore.txt", "skip")
+		self.assertEqual(check_func_coverage.check_root(self.tmpdir), 1)
+
+	def test_check_deadcode_all_detectors(self):
 		import check_deadcode
+
 		self.assertEqual(check_deadcode.main(), 0)
 
-	def test_check_parse_collects_scripts_and_tests(self):
+		# Create repo with duplicate basename, orphaned .import, unwired script, and unused private func.
+		self._write("project.godot", '[autoload]\nA="*res://scripts/a.gd"\n')
+		self._write("scenes/main.tscn", 'path="res://scripts/a.gd"\n')
+		self._write("scenes/ignored.txt", "skip")
+		self._write("scripts/testing/guard.gd", "func run() -> void:\n\tpass\n")
+		self._write("scripts/run_tests.gd", "func _init() -> void:\n\tpass\n")
+		self._write(
+			"scripts/a.gd",
+			"func _ready() -> void:\n\t_used()\nfunc _used() -> void:\n\tpass\nfunc _dead_helper() -> void:\n\tpass\n",
+		)
+		self._write("scripts/sub/a.gd", "extends Node\n")
+		self._write("scripts/sub/readme.txt", "skip")
+		self._write("assets/ghost.png.import", "dangling")
+		self.assertEqual(check_deadcode.scan_repo(self.tmpdir), 1)
+
+		# Clean repo passes.
+		clean = os.path.join(self.tmpdir, "clean")
+		os.makedirs(os.path.join(clean, "scripts"), exist_ok=True)
+		with open(os.path.join(clean, "project.godot"), "w", encoding="utf-8") as fh:
+			fh.write('[autoload]\nA="*res://scripts/only.gd"\n')
+		with open(os.path.join(clean, "scripts/only.gd"), "w", encoding="utf-8") as fh:
+			fh.write("func _ready() -> void:\n\tpass\n")
+		self.assertEqual(check_deadcode.scan_repo(clean), 0)
+
+	def test_check_parse_all_branches(self):
 		import check_parse
+
 		targets = check_parse.collect_targets(ROOT)
 		self.assertTrue(targets)
 		self.assertTrue(all(t.endswith(".gd") for t in targets))
@@ -48,9 +167,94 @@ class TestScripts(unittest.TestCase):
 		autoloads = check_parse.autoload_names(ROOT)
 		self.assertTrue({"GameManager", "AudioManager", "SceneManager"} <= autoloads)
 
-	def test_serve_web_importable(self):
+		# Empty temp dir: missing manifest + no targets.
+		self.assertEqual(check_parse.autoload_names(self.tmpdir), set())
+		self.assertEqual(check_parse.check_root(self.tmpdir, "godot"), 1)
+
+		# check_file branches via mocked runner.
+		self.assertTrue(check_parse.check_file("godot", ROOT, "a.gd", {"GameManager"}, runner=lambda *a, **k: _DummyProc(0)))
+		self.assertFalse(
+			check_parse.check_file(
+				"godot", ROOT, "a.gd", {"GameManager"}, runner=lambda *a, **k: _DummyProc(1, stderr="Parse Error: bad")
+			)
+		)
+		self.assertTrue(
+			check_parse.check_file(
+				"godot",
+				ROOT,
+				"a.gd",
+				{"GameManager"},
+				runner=lambda *a, **k: _DummyProc(1, stderr="noise\nIdentifier not found: GameManager\n"),
+			)
+		)
+		self.assertFalse(
+			check_parse.check_file(
+				"godot",
+				ROOT,
+				"a.gd",
+				{"GameManager"},
+				runner=lambda *a, **k: _DummyProc(1, stderr="Identifier not found: MissingSymbol\n"),
+			)
+		)
+
+		# check_root pass and fail with mocked runner.
+		self._write("project.godot", '[autoload]\nGameManager="*res://scripts/a.gd"\n')
+		self._write("scripts/a.gd", "extends Node\n")
+		self._write("scripts/ignore.txt", "skip")
+		self.assertEqual(check_parse.check_root(self.tmpdir, "godot", runner=lambda *a, **k: _DummyProc(0)), 0)
+		self.assertEqual(
+			check_parse.check_root(
+				self.tmpdir, "godot", runner=lambda *a, **k: _DummyProc(1, stderr="Parse Error: oops")
+			),
+			1,
+		)
+		with mock.patch.object(check_parse, "check_root", return_value=0) as mocked_root:
+			self.assertEqual(check_parse.main(), 0)
+			mocked_root.assert_called_once()
+
+	def test_serve_web_headers_and_server_lifecycle(self):
 		import serve_web
-		self.assertTrue(hasattr(serve_web, "Handler"))
+
+		headers = []
+
+		class _FakeHandler(serve_web.Handler):
+			def __init__(self):
+				pass
+
+			def send_header(self, k, v):
+				headers.append((k, v))
+
+		with mock.patch.object(serve_web.http.server.SimpleHTTPRequestHandler, "end_headers", return_value=None):
+			_FakeHandler().end_headers()
+		self.assertIn(("Cross-Origin-Opener-Policy", "same-origin"), headers)
+		self.assertIn(("Cross-Origin-Embedder-Policy", "require-corp"), headers)
+
+		served = {"called": False}
+
+		class _FakeServer:
+			def __init__(self, addr, handler_cls):
+				self.addr = addr
+				self.handler_cls = handler_cls
+
+			def __enter__(self):
+				return self
+
+			def __exit__(self, *args):
+				return False
+
+			def serve_forever(self):
+				served["called"] = True
+
+		orig_cwd = os.getcwd()
+		try:
+			serve_web.serve(self.tmpdir, 8081, server_cls=_FakeServer)
+			self.assertTrue(served["called"])
+			with mock.patch.object(serve_web, "serve") as mocked_serve:
+				with mock.patch.dict(os.environ, {"WEB_DIR": self.tmpdir, "WEB_PORT": "9090"}):
+					self.assertEqual(serve_web.main(), 0)
+					mocked_serve.assert_called_once_with(self.tmpdir, 9090)
+		finally:
+			os.chdir(orig_cwd)
 
 
 if __name__ == "__main__":

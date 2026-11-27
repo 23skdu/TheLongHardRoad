@@ -14,11 +14,7 @@ SKIP_DIRS = {"__pycache__", ".godot", "venv", "addons", "build"}
 
 
 def autoload_names(root: str) -> set:
-	"""Return the autoload singleton names declared in project.godot.
-
-	`godot --check-only` never boots the SceneTree, so autoload identifiers are
-	out of scope for it; those compile errors are not parse errors.
-	"""
+	"""Return the autoload singleton names declared in project.godot."""
 	names = set()
 	manifest = os.path.join(root, "project.godot")
 	if not os.path.isfile(manifest):
@@ -51,14 +47,9 @@ def collect_targets(root: str) -> list:
 	return sorted(targets)
 
 
-def check_file(godot: str, root: str, rel: str, autoloads: set) -> bool:
-	"""Return True when the file parses cleanly.
-
-	Compile errors caused solely by autoload singletons are tolerated: those
-	identifiers only exist once the SceneTree boots, which `--check-only`
-	does not do. Genuine parse errors always fail.
-	"""
-	result = subprocess.run(
+def check_file(godot: str, root: str, rel: str, autoloads: set, runner=subprocess.run) -> bool:
+	"""Return True when the file parses cleanly."""
+	result = runner(
 		[godot, "--headless", "--check-only", "--script", "res://" + rel, "--path", root],
 		capture_output=True,
 		text=True,
@@ -77,9 +68,7 @@ def check_file(godot: str, root: str, rel: str, autoloads: set) -> bool:
 	return True
 
 
-def main() -> int:
-	root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-	godot = os.environ.get("GODOT", "godot")
+def check_root(root: str, godot: str, runner=subprocess.run) -> int:
 	targets = collect_targets(root)
 	if not targets:
 		print("FAIL: no GDScript files found to parse")
@@ -88,7 +77,7 @@ def main() -> int:
 	autoloads = autoload_names(root)
 	failed = []
 	for rel in targets:
-		if not check_file(godot, root, rel, autoloads):
+		if not check_file(godot, root, rel, autoloads, runner=runner):
 			failed.append(rel)
 
 	if failed:
@@ -98,6 +87,12 @@ def main() -> int:
 		return 1
 	print("PASS: all %d GDScript files parse cleanly" % len(targets))
 	return 0
+
+
+def main() -> int:
+	root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+	godot = os.environ.get("GODOT", "godot")
+	return check_root(root, godot)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+[run]
+source = scripts
+omit =
+    */__pycache__/*
+
+[report]
+exclude_lines =
+    if __name__ == .__main__.:
+show_missing = true
