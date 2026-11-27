@@ -5,8 +5,8 @@ extends RefCounted
 const WALL_CELL: int = 1
 
 
-static func is_valid_level(set: int, level: int) -> bool:
-	return set >= 1 and set <= 3 and level >= 1 and level <= 6
+static func is_valid_level(set_num: int, level_num: int) -> bool:
+	return set_num >= 1 and set_num <= 3 and level_num >= 1 and level_num <= 6
 
 
 static func total_levels() -> int:

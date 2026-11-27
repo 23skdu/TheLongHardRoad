@@ -134,7 +134,7 @@ func _make_wav(samples: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 	if loop:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		wav.loop_end = samples.size() / 2
+		wav.loop_end = samples.size() >> 1
 	return wav
 
 

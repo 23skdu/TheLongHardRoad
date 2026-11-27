@@ -276,8 +276,8 @@ func purchase_upgrade(upgrade_id: String) -> bool:
 		"ammo":
 			var amt := int(spec.get("amount", 20))
 			ammo.add(Ammo.Type.BULLETS, amt)
-			ammo.add(Ammo.Type.SHELLS, maxi(1, amt / 2))
-			ammo.add(Ammo.Type.ROCKETS, maxi(1, amt / 5))
+			ammo.add(Ammo.Type.SHELLS, maxi(1, int(float(amt) / 2.0)))
+			ammo.add(Ammo.Type.ROCKETS, maxi(1, int(float(amt) / 5.0)))
 			ammo.add(Ammo.Type.CELLS, amt)
 		"vitality":
 			vitality_upgrade_level += 1

@@ -24,6 +24,6 @@ static func next_path(current_set: int, current_level: int) -> String:
 	return scene_path(s, l)
 
 
-static func is_valid(set: int, level: int) -> bool:
+static func is_valid(set_num: int, level_num: int) -> bool:
 	# Single source of truth for level index bounds lives in LevelValidator.
-	return LevelValidator.is_valid_level(set, level)
+	return LevelValidator.is_valid_level(set_num, level_num)

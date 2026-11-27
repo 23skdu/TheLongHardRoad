@@ -59,7 +59,7 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 			stack.pop_back()
 		else:
 			var chosen: Vector2i = neighbors[rng.randi_range(0, neighbors.size() - 1)]
-			var mid := (cur + chosen) / 2
+			var mid := Vector2i((cur.x + chosen.x) >> 1, (cur.y + chosen.y) >> 1)
 			grid[mid.y][mid.x] = CELL_FLOOR
 			grid[chosen.y][chosen.x] = CELL_FLOOR
 			stack.append(chosen)
@@ -106,11 +106,11 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 
 	var checkpoint_cell := spawn
 	if not open_cells.is_empty():
-		checkpoint_cell = open_cells[open_cells.size() / 2]
+		checkpoint_cell = open_cells[open_cells.size() >> 1]
 
 	var shrine_cell := Vector2i(-1, -1)
 	if bool(spec.get("has_shrine", false)) and open_cells.size() > 3:
-		shrine_cell = open_cells[mini(open_cells.size() - 1, open_cells.size() / 3)]
+		shrine_cell = open_cells[mini(open_cells.size() - 1, int(float(open_cells.size()) / 3.0))]
 
 	var used := {spawn: true, boss_cell: true, exit_cell: true, checkpoint_cell: true}
 	if shrine_cell.x >= 0:
