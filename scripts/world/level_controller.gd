@@ -414,7 +414,10 @@ func spawn_world_drop(kind: String, pos: Vector3, label: String, pickup: RefCoun
 	var mi := MeshInstance3D.new()
 	mi.name = "WorldDrop_%s_%d" % [kind, world_drops.size()]
 	var col := Color(1.0, 0.84, 0.22) if kind == "coin" else Color(1.0, 0.32, 0.12)
-	mi.mesh = HellMaterials.get_cached_cylinder_mesh(0.22, 0.22, 0.08) if kind == "coin" else HellMaterials.get_cached_sphere_mesh(0.32)
+	if kind == "coin":
+		mi.mesh = HellMaterials.get_cached_cylinder_mesh(0.22, 0.22, 0.08)
+	else:
+		mi.mesh = HellMaterials.get_cached_sphere_mesh(0.32)
 	mi.material_override = HellMaterials.create_emissive_material(col, col, 2.8)
 	mi.visibility_range_end = 30.0
 	mi.position = pos + Vector3(0.0, 0.35, 0.0)
