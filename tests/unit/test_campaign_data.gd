@@ -1,0 +1,62 @@
+extends GutTest
+
+const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
+const Equipment := preload("res://scripts/gameplay/equipment.gd")
+
+
+func test_all_18_levels_exist_with_valid_specs() -> void:
+	var specs := CampaignData.all_level_specs()
+	assert_eq(specs.size(), 18)
+	for s in range(1, 4):
+		assert_ne(CampaignData.get_set_title(s), "")
+		for l in range(1, 7):
+			var spec := CampaignData.get_level_spec(s, l)
+			assert_false(spec.is_empty())
+			assert_eq(int(spec["set"]), s)
+			assert_eq(int(spec["level"]), l)
+			assert_gt(str(spec["memory_fragment"]).length(), 10)
+			assert_gt((spec["clues"] as Array).size(), 0)
+
+
+func test_set_1_uses_only_ghosts_and_grants_body_parts_in_order() -> void:
+	for l in range(1, 7):
+		var spec := CampaignData.get_level_spec(1, l)
+		assert_eq(spec["enemy_types"], ["ghost"])
+		var boss: Dictionary = spec["boss"]
+		assert_eq(str(boss["reward_type"]), "body_part")
+		assert_eq(int(boss["reward_part"]), l - 1)
+
+
+func test_set_2_grants_equipment_in_order_and_magic_spear_on_level_12() -> void:
+	var expected_slots := [
+		Equipment.Slot.WEAPON,
+		Equipment.Slot.SHIELD,
+		Equipment.Slot.HELMET,
+		Equipment.Slot.BREASTPLATE,
+		Equipment.Slot.GREAVES,
+		Equipment.Slot.BOOTS,
+	]
+	for l in range(1, 7):
+		var spec := CampaignData.get_level_spec(2, l)
+		var boss: Dictionary = spec["boss"]
+		assert_eq(int(boss["reward_slot"]), expected_slots[l - 1])
+		if l == 6:
+			assert_eq(str(boss["reward_type"]), "equipment_and_spear")
+		else:
+			assert_eq(str(boss["reward_type"]), "equipment")
+
+
+func test_set_3_level_18_grants_victory_and_invalid_returns_empty() -> void:
+	var final_spec := CampaignData.get_level_spec(3, 6)
+	assert_eq(str(final_spec["boss"]["reward_type"]), "victory")
+	assert_true(CampaignData.get_level_spec(0, 1).is_empty())
+	assert_true(CampaignData.get_level_spec(4, 1).is_empty())
+
+
+func test_upgrades_catalog_valid() -> void:
+	var ids := CampaignData.available_upgrades()
+	assert_gte(ids.size(), 5)
+	for uid in ids:
+		var u := CampaignData.get_upgrade_spec(uid)
+		assert_gt(int(u["cost"]), 0)
+	assert_true(CampaignData.get_upgrade_spec("missing").is_empty())
