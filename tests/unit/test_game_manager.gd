@@ -1,5 +1,9 @@
 extends GutTest
 
+const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const Ammo := preload("res://scripts/gameplay/ammo.gd")
+const SaveData := preload("res://scripts/gameplay/save_data.gd")
+
 var gm: Node
 
 
@@ -29,6 +33,12 @@ func test_reclaim_part_idempotent() -> void:
 	gm.reclaim_part(gm.BodyPart.LEG_LEFT)
 	gm.reclaim_part(gm.BodyPart.LEG_LEFT)
 	assert_eq(gm.reclaimed_parts.size(), 1)
+
+
+func test_torso_boosts_max_health_and_armor_capacity() -> void:
+	gm.reclaim_part(gm.BodyPart.TORSO)
+	assert_eq(gm.vitals.max_health, 150.0)
+	assert_eq(gm.vitals.max_armor, 150.0)
 
 
 func test_all_parts_reclaimed_false_initially() -> void:
@@ -65,19 +75,21 @@ func test_campaign_complete() -> void:
 	for i in range(17):
 		gm.advance_level()
 		assert_false(gm.campaign_complete())
-	# The 18th advance completes the final level of set 3.
 	gm.advance_level()
 	assert_true(gm.campaign_complete())
 	assert_eq(gm.current_set, 3)
 	assert_eq(gm.current_level, 6)
-	# Progression clamps instead of running past the end of the campaign.
 	gm.advance_level()
 	assert_eq(gm.current_set, 3)
 	assert_eq(gm.current_level, 6)
 
+
 func test_persistence_roundtrip() -> void:
 	gm.reclaim_part(gm.BodyPart.ARM_LEFT)
 	gm.reclaim_part(gm.BodyPart.HEAD)
+	gm.reclaim_equipment(Equipment.Slot.WEAPON, "short_gladius_sword")
+	gm.grant_magic_spear()
+	gm.add_ammo(Ammo.Type.BULLETS, 10)
 	gm.add_clue("a clue")
 	gm.add_coin(gm.Coin.GOLD)
 	gm.advance_level()
@@ -87,18 +99,23 @@ func test_persistence_roundtrip() -> void:
 	assert_eq(other.reclaimed_parts.size(), 2)
 	assert_true(other.has_part(other.BodyPart.ARM_LEFT))
 	assert_true(other.has_part(other.BodyPart.HEAD))
+	assert_true(other.equipment.has_item(Equipment.Slot.WEAPON))
+	assert_true(other.has_magic_spear)
 	assert_eq(other.clues.size(), 1)
 	assert_true(other.has_clue("a clue"))
 	assert_eq(other.coin_count(), 25)
+	assert_eq(other.denomination_count(other.Coin.GOLD), 1)
 	assert_eq(other.current_set, gm.current_set)
 	assert_eq(other.current_level, gm.current_level)
 	assert_eq(other.campaign_complete(), gm.campaign_complete())
 	other.free()
 
+
 func test_has_clue_delegates_to_journal() -> void:
 	gm.add_clue("who am I")
 	assert_true(gm.has_clue("who am I"))
 	assert_false(gm.has_clue("nope"))
+
 
 func test_from_dict_ignores_malformed_entries() -> void:
 	gm.from_dict({
@@ -114,6 +131,7 @@ func test_from_dict_ignores_malformed_entries() -> void:
 	assert_eq(gm.current_set, 3)
 	assert_eq(gm.current_level, 1)
 
+
 func test_from_dict_dedupes_parts_and_clues() -> void:
 	gm.from_dict({
 		"reclaimed_parts": [1, 1, "x", 3],
@@ -124,17 +142,56 @@ func test_from_dict_dedupes_parts_and_clues() -> void:
 	assert_true(gm.has_part(gm.BodyPart.ARM_RIGHT))
 	assert_eq(gm.clues.size(), 2)
 
-func test_coins_start_zero() -> void:
+
+func test_coins_denominations_spending_upgrades_and_tolls() -> void:
 	assert_eq(gm.coin_count(), 0)
-
-func test_add_coin_copper() -> void:
 	gm.add_coin(gm.Coin.COPPER)
-	assert_eq(gm.coin_count(), 1)
-
-func test_add_coin_silver_and_gold() -> void:
 	gm.add_coin(gm.Coin.SILVER)
 	gm.add_coin(gm.Coin.GOLD)
-	assert_eq(gm.coin_count(), 30)
+	gm.add_coin(gm.Coin.GOLD)
+	assert_eq(gm.coin_count(), 56)
+	assert_eq(gm.denomination_count(gm.Coin.COPPER), 1)
+	assert_eq(gm.denomination_count(gm.Coin.SILVER), 1)
+	assert_eq(gm.denomination_count(gm.Coin.GOLD), 2)
+
+	assert_false(gm.spend_coins(-5))
+	assert_false(gm.spend_coins(999))
+	assert_true(gm.spend_coins(6))
+	assert_eq(gm.coin_count(), 50)
+
+	assert_true(gm.purchase_upgrade("damage_up"))
+	assert_eq(gm.damage_upgrade_bonus(), 5.0)
+	assert_true(gm.purchase_upgrade("vitality_up"))
+	assert_eq(gm.vitals.max_health, 120.0)
+	assert_false(gm.purchase_upgrade("nonexistent"))
+
+	assert_false(gm.has_paid_toll(3, 1))
+	assert_true(gm.pay_passage_toll(3, 1, 10))
+	assert_true(gm.has_paid_toll(3, 1))
+
+
+func test_boss_rewards_and_slot_save_load() -> void:
+	gm.set_level_position(1, 1)
+	var r1: Dictionary = gm.apply_boss_reward(1, 1)
+	assert_eq(str(r1["reward_label"]), "Left Leg")
+	assert_true(gm.has_part(gm.BodyPart.LEG_LEFT))
+	assert_gt(gm.clues.size(), 0)
+
+	var r12: Dictionary = gm.apply_boss_reward(2, 6)
+	assert_eq(str(r12["reward_type"]), "equipment_and_spear")
+	assert_true(gm.equipment.has_item(Equipment.Slot.BOOTS))
+	assert_true(gm.has_magic_spear)
+	gm.sync_vitals_with_progression()
+
+	var test_dir := "user://test_gm_saves"
+	assert_true(gm.save_to_slot(2, test_dir))
+	var other = load("res://scripts/autoload/game_manager.gd").new()
+	assert_true(other.load_from_slot(2, test_dir))
+	assert_true(other.has_part(other.BodyPart.LEG_LEFT))
+	assert_true(other.has_magic_spear)
+	other.free()
+	SaveData.delete_slot(2, test_dir)
+
 
 func test_reset_clears_coins() -> void:
 	gm.add_coin(gm.Coin.GOLD)
