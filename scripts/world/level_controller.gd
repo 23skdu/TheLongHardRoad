@@ -1,10 +1,14 @@
 extends Node3D
 
 ## Master 3D level controller shared across all 18 levels (3 sets of 6).
-## Builds the Hell maze geometry (living flame walls, skull motifs, bone pillars,
-## cracked obsidian floor, atmosphere & ember particles), spawns the player,
-## Set 1 ghosts / Set 2-3 demons, clues, pickups, checkpoint (autosave),
-## Upgrade Shrine, Set 3 Toll Gate, Boss Arena & Boss, Exit Portal, and HUD.
+## Optimizations & features:
+## - Single MultiMeshInstance3D batch for all flame/skull walls (1 draw call!)
+## - Greedy rectangular BoxShape3D wall collider merging under one StaticBody3D
+## - Hell corridor ceiling (with Level 18 dawn aperture), Set 3 ascent steps & lava hazards
+## - Capped non-shadowing distance-faded OmniLight3D arena torches & visibility culling
+## - Pooled 3D Projectiles, wall-occluded combat, corridor BFS enemy pathing,
+##   physical world coin/relic drops, carved clue plaques, spatial whispers,
+##   and event-driven HUD / cached minimap refreshes.
 
 const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
 const MazeGenerator := preload("res://scripts/gameplay/maze_generator.gd")
@@ -16,12 +20,14 @@ const Ammo := preload("res://scripts/gameplay/ammo.gd")
 const HellMaterials := preload("res://scripts/world/hell_materials.gd")
 const PlayerController := preload("res://scripts/world/player_controller.gd")
 const EnemyActor := preload("res://scripts/world/enemy_actor.gd")
+const ProjectilePool := preload("res://scripts/world/projectile_pool.gd")
 const HudOverlay := preload("res://scripts/presentation/hud_overlay.gd")
 
 signal level_completed(next_scene_path: String)
 
 const CELL_SIZE: float = 4.0
 const WALL_HEIGHT: float = 3.8
+const MAX_ARENA_LIGHTS: int = 3
 
 @export var set_number: int = 1
 @export var level_number: int = 1
@@ -35,8 +41,12 @@ var level_spec: Dictionary = {}
 var player: Node = null
 var boss_actor: Node = null
 var enemies: Array = []
+var live_targets: Array = []
+var projectile_pool: RefCounted = null
 var clue_markers: Array[Dictionary] = []
 var pickup_markers: Array[Dictionary] = []
+var world_drops: Array[Dictionary] = []
+var lava_hazards: Array[Vector3] = []
 var checkpoint_pos: Vector3 = Vector3.ZERO
 var checkpoint_triggered: bool = false
 var shrine_pos: Vector3 = Vector3.ZERO
@@ -45,6 +55,11 @@ var exit_pos: Vector3 = Vector3.ZERO
 var exit_unlocked: bool = false
 var hud: Node = null
 var boss_engaged: bool = false
+var _hud_dirty: bool = true
+var _last_player_cell: Vector2i = Vector2i(-1, -1)
+var _whisper_timer: float = 9.0
+var _lava_tick_timer: float = 0.0
+var merged_wall_collider_count: int = 0
 
 
 func _ready() -> void:
@@ -75,7 +90,7 @@ func build_level(
 	if scene_manager != null:
 		scene_ref = scene_manager
 
-	level_spec = CampaignData.get_level_spec(set_number, level_number)
+	level_spec = CampaignData.get_level_spec_readonly(set_number, level_number)
 	maze_data = MazeGenerator.generate(set_number, level_number)
 	var validation := LevelValidator.validate_maze(maze_data)
 	if not bool(validation.get("valid", false)):
@@ -83,11 +98,17 @@ func build_level(
 
 	_clear_dynamic_children()
 	enemies.clear()
+	live_targets.clear()
 	clue_markers.clear()
 	pickup_markers.clear()
+	world_drops.clear()
+	lava_hazards.clear()
 	checkpoint_triggered = false
 	exit_unlocked = false
 	boss_engaged = false
+	_hud_dirty = true
+	_last_player_cell = Vector2i(-1, -1)
+	_whisper_timer = 9.0
 
 	if gm_ref != null:
 		gm_ref.set_level_position(set_number, level_number)
@@ -101,6 +122,8 @@ func build_level(
 	_setup_hud()
 
 	if audio_ref != null and audio_ref.has_method("play_set_music"):
+		if audio_ref.has_method("prewarm_set"):
+			audio_ref.prewarm_set(set_number)
 		audio_ref.play_set_music(set_number, audio_ref.Intensity.CALM)
 		audio_ref.start_ambient_sfx("flame_ambience")
 	return true
@@ -114,7 +137,50 @@ func world_to_cell(pos: Vector3) -> Vector2i:
 	return Vector2i(int(floor(pos.x / CELL_SIZE)), int(floor(pos.z / CELL_SIZE)))
 
 
+func is_world_point_wall(pos: Vector3) -> bool:
+	if maze_data.is_empty():
+		return false
+	var c := world_to_cell(pos)
+	return MazeGenerator.cell_at(maze_data, c.x, c.y) == MazeGenerator.CELL_WALL
+
+
+## Greedy 2D rectangle merger producing minimal wall BoxShape3D regions.
+static func merge_wall_rects(grid: Array, width: int, height: int) -> Array[Rect2i]:
+	var visited: Array = []
+	for y in range(height):
+		var row: Array[bool] = []
+		row.resize(width)
+		row.fill(false)
+		visited.append(row)
+
+	var rects: Array[Rect2i] = []
+	for y in range(height):
+		for x in range(width):
+			if visited[y][x] or int(grid[y][x]) != MazeGenerator.CELL_WALL:
+				continue
+			var rw := 1
+			while x + rw < width and not visited[y][x + rw] and int(grid[y][x + rw]) == MazeGenerator.CELL_WALL:
+				rw += 1
+			var rh := 1
+			var can_grow := true
+			while y + rh < height and can_grow:
+				for cx in range(x, x + rw):
+					if visited[y + rh][cx] or int(grid[y + rh][cx]) != MazeGenerator.CELL_WALL:
+						can_grow = false
+						break
+				if can_grow:
+					rh += 1
+			for ry in range(y, y + rh):
+				for rx in range(x, x + rw):
+					visited[ry][rx] = true
+			rects.append(Rect2i(x, y, rw, rh))
+	return rects
+
+
 func _clear_dynamic_children() -> void:
+	if projectile_pool != null:
+		projectile_pool.clear()
+		projectile_pool = null
 	for child in get_children():
 		if child.name == "Floor":
 			continue
@@ -143,60 +209,106 @@ func _build_environment_and_maze() -> void:
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "ObsidianFloor"
 	var floor_mesh := MeshInstance3D.new()
-	var floor_box := BoxMesh.new()
-	floor_box.size = Vector3(float(width) * CELL_SIZE, 0.5, float(height) * CELL_SIZE)
-	floor_mesh.mesh = floor_box
+	var floor_size := Vector3(float(width) * CELL_SIZE, 0.5, float(height) * CELL_SIZE)
+	floor_mesh.mesh = HellMaterials.get_cached_box_mesh(floor_size)
 	floor_mesh.material_override = HellMaterials.create_obsidian_floor_material(set_number)
 	floor_body.add_child(floor_mesh)
 	var floor_col := CollisionShape3D.new()
 	var floor_shape := BoxShape3D.new()
-	floor_shape.size = floor_box.size
+	floor_shape.size = floor_size
 	floor_col.shape = floor_shape
 	floor_body.add_child(floor_col)
 	floor_body.position = Vector3(float(width) * CELL_SIZE * 0.5, -0.25, float(height) * CELL_SIZE * 0.5)
 	maze_root.add_child(floor_body)
 
-	# Flame & skull-carved walls + bone pillars bordering the Boss Arena.
-	var wall_mat := HellMaterials.create_flame_wall_material(set_number)
-	var bone_mat := HellMaterials.create_bone_pillar_material()
-	var wall_box := BoxMesh.new()
-	wall_box.size = Vector3(CELL_SIZE, WALL_HEIGHT, CELL_SIZE)
-	var wall_shape := BoxShape3D.new()
-	wall_shape.size = wall_box.size
-	var pillar_mesh_res := CylinderMesh.new()
-	pillar_mesh_res.top_radius = 0.42
-	pillar_mesh_res.bottom_radius = 0.50
-	pillar_mesh_res.height = WALL_HEIGHT
+	# Oppressive Hell corridor ceiling (opens at Level 18 Final Arena for dawn light).
+	var ceiling_mesh := MeshInstance3D.new()
+	ceiling_mesh.name = "HellCeiling"
+	var ceil_w := float(width) * CELL_SIZE
+	var ceil_d := float(height - (3 if (set_number == 3 and level_number == 6) else 0)) * CELL_SIZE
+	ceiling_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(ceil_w, 0.4, maxf(CELL_SIZE, ceil_d)))
+	ceiling_mesh.material_override = HellMaterials.create_ceiling_material(set_number)
+	ceiling_mesh.position = Vector3(ceil_w * 0.5, WALL_HEIGHT + 0.2, ceil_d * 0.5)
+	maze_root.add_child(ceiling_mesh)
 
+	# Batch all flame/skull wall cells into ONE MultiMeshInstance3D (1 draw call).
+	var wall_positions: Array[Vector3] = []
+	var bone_mat := HellMaterials.create_bone_pillar_material()
+	var pillar_mesh_res := HellMaterials.get_cached_cylinder_mesh(0.42, 0.50, WALL_HEIGHT)
 	var torch_count := 0
+
 	for y in range(height):
 		for x in range(width):
 			var c := int(grid[y][x])
 			var wpos := cell_to_world(Vector2i(x, y))
 			if c == MazeGenerator.CELL_WALL:
-				var wb := StaticBody3D.new()
-				wb.position = Vector3(wpos.x, WALL_HEIGHT * 0.5, wpos.z)
-				var mi := MeshInstance3D.new()
-				mi.mesh = wall_box
-				mi.material_override = wall_mat
-				wb.add_child(mi)
-				var col := CollisionShape3D.new()
-				col.shape = wall_shape
-				wb.add_child(col)
-				maze_root.add_child(wb)
-			elif c == MazeGenerator.CELL_ARENA and (x == width - 4 or y == height - 4) and torch_count < 6:
+				wall_positions.append(Vector3(wpos.x, WALL_HEIGHT * 0.5, wpos.z))
+			elif c == MazeGenerator.CELL_ARENA and (x == width - 4 or y == height - 4):
 				var pillar := MeshInstance3D.new()
 				pillar.mesh = pillar_mesh_res
 				pillar.material_override = bone_mat
+				pillar.visibility_range_end = 36.0
 				pillar.position = Vector3(wpos.x - 1.4, WALL_HEIGHT * 0.5, wpos.z - 1.4)
 				maze_root.add_child(pillar)
-				var light := OmniLight3D.new()
-				light.light_color = Color(1.0, 0.36, 0.08)
-				light.light_energy = 2.4
-				light.omni_range = 10.0
-				light.position = Vector3(wpos.x, 3.0, wpos.z)
-				maze_root.add_child(light)
-				torch_count += 1
+				if torch_count < MAX_ARENA_LIGHTS:
+					var light := OmniLight3D.new()
+					light.light_color = Color(1.0, 0.72, 0.45) if (set_number == 3 and level_number == 6) else Color(1.0, 0.36, 0.08)
+					light.light_energy = 2.4
+					light.omni_range = 11.0
+					light.shadow_enabled = false
+					light.distance_fade_enabled = true
+					light.distance_fade_begin = 24.0
+					light.distance_fade_length = 8.0
+					light.position = Vector3(wpos.x, 3.0, wpos.z)
+					maze_root.add_child(light)
+					torch_count += 1
+
+	var wall_mm := MultiMesh.new()
+	wall_mm.transform_format = MultiMesh.TRANSFORM_3D
+	wall_mm.mesh = HellMaterials.get_cached_box_mesh(Vector3(CELL_SIZE, WALL_HEIGHT, CELL_SIZE))
+	wall_mm.instance_count = wall_positions.size()
+	for i in range(wall_positions.size()):
+		wall_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, wall_positions[i]))
+	var wall_mmi := MultiMeshInstance3D.new()
+	wall_mmi.name = "WallMultiMesh"
+	wall_mmi.multimesh = wall_mm
+	wall_mmi.material_override = HellMaterials.create_flame_wall_material(set_number)
+	maze_root.add_child(wall_mmi)
+
+	# Greedy-merged wall BoxShape3D colliders under ONE StaticBody3D.
+	var wall_body := StaticBody3D.new()
+	wall_body.name = "MergedWallColliders"
+	var rects := merge_wall_rects(grid, width, height)
+	merged_wall_collider_count = rects.size()
+	for r in rects:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(float(r.size.x) * CELL_SIZE, WALL_HEIGHT, float(r.size.y) * CELL_SIZE)
+		col.shape = shape
+		col.position = Vector3(
+			(float(r.position.x) + float(r.size.x) * 0.5) * CELL_SIZE,
+			WALL_HEIGHT * 0.5,
+			(float(r.position.y) + float(r.size.y) * 0.5) * CELL_SIZE
+		)
+		wall_body.add_child(col)
+	maze_root.add_child(wall_body)
+
+	# Set 3 vertical ascent dais and glowing magma hazard strips.
+	if set_number == 3:
+		var dais := MeshInstance3D.new()
+		dais.name = "AscentDais"
+		dais.mesh = HellMaterials.get_cached_box_mesh(Vector3(CELL_SIZE * 2.5, 0.35, CELL_SIZE * 2.5))
+		dais.material_override = HellMaterials.create_emissive_material(Color(0.22, 0.14, 0.18), Color(1.0, 0.48, 0.16), 0.9)
+		dais.position = cell_to_world(maze_data["boss_cell"]) + Vector3(0.0, 0.15, 0.0)
+		maze_root.add_child(dais)
+		var hazard_pos := cell_to_world(maze_data["checkpoint"]) + Vector3(CELL_SIZE * 0.3, 0.02, 0.0)
+		lava_hazards.append(hazard_pos)
+		var lava_strip := MeshInstance3D.new()
+		lava_strip.name = "LavaHazard"
+		lava_strip.mesh = HellMaterials.get_cached_box_mesh(Vector3(1.8, 0.06, 1.8))
+		lava_strip.material_override = HellMaterials.create_emissive_material(Color(1.0, 0.25, 0.02), Color(1.0, 0.45, 0.05), 2.6)
+		lava_strip.position = hazard_pos
+		maze_root.add_child(lava_strip)
 
 	var embers := HellMaterials.create_particle_emitter(Color(1.0, 0.45, 0.1), 24, false)
 	embers.name = "HellEmbers"
@@ -205,14 +317,20 @@ func _build_environment_and_maze() -> void:
 
 
 func _spawn_player() -> void:
+	projectile_pool = ProjectilePool.new()
+	projectile_pool.initialize(self, 20)
+
 	player = PlayerController.new()
 	player.name = "Player"
 	add_child(player)
 	player.setup_controller(gm_ref, audio_ref)
+	player.attach_projectile_pool(projectile_pool)
+	player.set_mouse_captured(true)
 	player.position = cell_to_world(maze_data["spawn"]) + Vector3(0.0, 0.1, 0.0)
 	player.interact_requested.connect(interact_nearby)
 	player.damaged.connect(_on_player_damaged)
 	player.died.connect(_on_player_died)
+	player.weapon_changed.connect(_on_weapon_changed)
 
 
 func _spawn_enemies_and_boss() -> void:
@@ -229,6 +347,7 @@ func _spawn_enemies_and_boss() -> void:
 		actor.position = cell_to_world(enemy_cells[i])
 		actor.enemy_defeated.connect(_on_enemy_defeated)
 		enemies.append(actor)
+		live_targets.append(actor)
 
 	boss_actor = EnemyActor.new()
 	add_child(boss_actor)
@@ -236,6 +355,7 @@ func _spawn_enemies_and_boss() -> void:
 	boss_actor.position = cell_to_world(maze_data["boss_cell"])
 	boss_actor.boss_defeated.connect(_on_boss_defeated)
 	boss_actor.boss_phase_changed.connect(_on_boss_phase_changed)
+	live_targets.append(boss_actor)
 
 
 func _spawn_landmarks() -> void:
@@ -251,12 +371,19 @@ func _spawn_landmarks() -> void:
 	exit_pos = cell_to_world(maze_data["exit_cell"])
 	_spawn_beacon("ExitPortal", exit_pos, Color(0.85, 0.12, 0.92))
 
+	# Carved obsidian lore plaques for environmental storytelling.
 	var clues: Array = level_spec.get("clues", [])
 	var clue_cells: Array = maze_data.get("clue_cells", [])
 	for i in range(mini(clues.size(), clue_cells.size())):
 		var pos := cell_to_world(clue_cells[i])
-		var node := _spawn_beacon("Clue_%d" % i, pos, Color(0.95, 0.88, 0.55))
-		clue_markers.append({"pos": pos, "text": str(clues[i]), "collected": false, "node": node})
+		var plaque := MeshInstance3D.new()
+		plaque.name = "CluePlaque_%d" % i
+		plaque.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.9, 1.2, 0.16))
+		plaque.material_override = HellMaterials.create_emissive_material(Color(0.28, 0.18, 0.12), Color(0.98, 0.82, 0.38), 1.6)
+		plaque.visibility_range_end = 30.0
+		plaque.position = pos + Vector3(0.0, 0.85, 0.0)
+		add_child(plaque)
+		clue_markers.append({"pos": pos, "text": str(clues[i]), "collected": false, "node": plaque})
 
 	var pickup_cells: Array = maze_data.get("pickup_cells", [])
 	for i in range(pickup_cells.size()):
@@ -274,15 +401,63 @@ func _spawn_landmarks() -> void:
 func _spawn_beacon(beacon_name: String, pos: Vector3, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = beacon_name
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.28
-	mesh.bottom_radius = 0.28
-	mesh.height = 1.1
-	mesh.material = HellMaterials.create_emissive_material(color, color, 2.0, 0.85)
-	mi.mesh = mesh
+	mi.mesh = HellMaterials.get_cached_cylinder_mesh(0.28, 0.28, 1.1)
+	mi.material_override = HellMaterials.create_emissive_material(color, color, 2.0, 0.85)
+	mi.visibility_range_end = 34.0
 	mi.position = pos + Vector3(0.0, 0.55, 0.0)
 	add_child(mi)
 	return mi
+
+
+## Spawns a physical 3D world drop (under-tongue coin or boss relic pedestal).
+func spawn_world_drop(kind: String, pos: Vector3, label: String, pickup: RefCounted = null) -> Dictionary:
+	var mi := MeshInstance3D.new()
+	mi.name = "WorldDrop_%s_%d" % [kind, world_drops.size()]
+	var col := Color(1.0, 0.84, 0.22) if kind == "coin" else Color(1.0, 0.32, 0.12)
+	mi.mesh = HellMaterials.get_cached_cylinder_mesh(0.22, 0.22, 0.08) if kind == "coin" else HellMaterials.get_cached_sphere_mesh(0.32)
+	mi.material_override = HellMaterials.create_emissive_material(col, col, 2.8)
+	mi.visibility_range_end = 30.0
+	mi.position = pos + Vector3(0.0, 0.35, 0.0)
+	add_child(mi)
+	var drop := {
+		"kind": kind,
+		"pos": pos,
+		"label": label,
+		"pickup": pickup,
+		"collected": false,
+		"node": mi,
+	}
+	world_drops.append(drop)
+	return drop
+
+
+func collect_nearby_drops(ppos: Vector3) -> int:
+	var count := 0
+	for d in world_drops:
+		if not bool(d["collected"]) and ppos.distance_squared_to(d["pos"]) <= 6.25:
+			d["collected"] = true
+			if d["node"] != null and is_instance_valid(d["node"]):
+				d["node"].visible = false
+			if d["pickup"] != null:
+				d["pickup"].apply_to(gm_ref)
+			count += 1
+	if count > 0:
+		_hud_dirty = true
+	return count
+
+
+func check_lava_hazard(ppos: Vector3, delta: float) -> bool:
+	if lava_hazards.is_empty() or player == null:
+		return false
+	_lava_tick_timer = maxf(0.0, _lava_tick_timer - maxf(0.0, delta))
+	if _lava_tick_timer > 0.0:
+		return false
+	for hz in lava_hazards:
+		if ppos.distance_squared_to(hz) <= 1.6:
+			_lava_tick_timer = 0.75
+			player.apply_incoming_damage(6.0)
+			return true
+	return false
 
 
 func _setup_hud() -> void:
@@ -296,27 +471,25 @@ func _setup_hud() -> void:
 	hud.upgrade_purchased.connect(_on_upgrade_purchased)
 	hud.save_requested.connect(_on_save_requested)
 	hud.set_minimap_data(maze_data["grid"], maze_data["spawn"], maze_data["boss_cell"])
+	_last_player_cell = maze_data["spawn"]
 	_refresh_hud()
 
 
 func all_targets() -> Array:
-	var targets: Array = []
-	for e in enemies:
-		if e != null and is_instance_valid(e) and e.is_alive():
-			targets.append(e)
-	if boss_actor != null and is_instance_valid(boss_actor) and boss_actor.is_alive():
-		targets.append(boss_actor)
-	return targets
+	return live_targets
 
 
-## Handles player interaction with clues, pickups, checkpoints, shrine, toll, and exit.
+## Handles player interaction with clues, pickups, drops, checkpoints, shrine, toll, and exit.
 func interact_nearby() -> String:
 	if player == null:
 		return ""
 	var ppos: Vector3 = player.position
 
+	if collect_nearby_drops(ppos) > 0:
+		return "drop"
+
 	for cm in clue_markers:
-		if not bool(cm["collected"]) and ppos.distance_to(cm["pos"]) <= 3.2:
+		if not bool(cm["collected"]) and ppos.distance_squared_to(cm["pos"]) <= 10.24:
 			cm["collected"] = true
 			if cm["node"] != null and is_instance_valid(cm["node"]):
 				cm["node"].visible = false
@@ -326,20 +499,22 @@ func interact_nearby() -> String:
 				audio_ref.play_named_sfx("clue_found")
 			if hud != null:
 				hud.show_banner("Clue Discovered: " + str(cm["text"]), 5.0)
+			_hud_dirty = true
 			return "clue"
 
 	for pm in pickup_markers:
-		if not bool(pm["collected"]) and ppos.distance_to(pm["pos"]) <= 3.0:
+		if not bool(pm["collected"]) and ppos.distance_squared_to(pm["pos"]) <= 9.0:
 			pm["collected"] = true
 			if pm["node"] != null and is_instance_valid(pm["node"]):
 				pm["node"].visible = false
 			pm["pickup"].apply_to(gm_ref)
 			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 				audio_ref.play_named_sfx("coin_pickup")
+			_hud_dirty = true
 			_refresh_hud()
 			return "pickup"
 
-	if not checkpoint_triggered and ppos.distance_to(checkpoint_pos) <= 3.2:
+	if not checkpoint_triggered and ppos.distance_squared_to(checkpoint_pos) <= 10.24:
 		checkpoint_triggered = true
 		if gm_ref != null and gm_ref.has_method("save_to_slot"):
 			gm_ref.save_to_slot(0)
@@ -347,12 +522,14 @@ func interact_nearby() -> String:
 			hud.show_banner("Checkpoint reached — progress autosaved.")
 		return "checkpoint"
 
-	if has_shrine and ppos.distance_to(shrine_pos) <= 3.4:
+	if has_shrine and ppos.distance_squared_to(shrine_pos) <= 11.56:
+		if player.has_method("set_mouse_captured"):
+			player.set_mouse_captured(false)
 		if hud != null:
 			hud.toggle_shrine(true)
 		return "shrine"
 
-	if ppos.distance_to(exit_pos) <= 3.5:
+	if ppos.distance_squared_to(exit_pos) <= 12.25:
 		return try_exit_level()
 
 	return ""
@@ -375,6 +552,8 @@ func try_exit_level() -> String:
 		gm_ref.advance_level()
 	level_completed.emit(next_scene)
 	if next_scene == "":
+		if player != null and player.has_method("set_mouse_captured"):
+			player.set_mouse_captured(false)
 		if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 			audio_ref.play_named_sfx("victory")
 		if hud != null:
@@ -385,12 +564,20 @@ func try_exit_level() -> String:
 	return next_scene
 
 
-func _on_enemy_defeated(_actor: Node, coin_value: int) -> void:
+func _on_weapon_changed(_wid: String) -> void:
+	_hud_dirty = true
+
+
+func _on_enemy_defeated(actor: Node, coin_value: int) -> void:
+	live_targets.erase(actor)
+	if actor is Node3D:
+		spawn_world_drop("coin", (actor as Node3D).position, "%d coin(s)" % coin_value)
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 		audio_ref.play_named_sfx("enemy_death")
 		audio_ref.play_named_sfx("coin_pickup")
 	if hud != null:
 		hud.show_banner("Soul vanquished! Recovered %d coin(s) from under its tongue." % coin_value, 2.5)
+	_hud_dirty = true
 	_refresh_hud()
 
 
@@ -399,30 +586,47 @@ func _on_boss_phase_changed(_actor: Node, _phase: int) -> void:
 		audio_ref.play_named_sfx("boss_roar")
 	if hud != null:
 		hud.show_banner("The Warden enters Phase II — Hellfire intensifies!", 3.0)
+	_hud_dirty = true
 
 
-func _on_boss_defeated(_actor: Node, reward: Dictionary) -> void:
+func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
+	live_targets.erase(actor)
 	exit_unlocked = true
+	if actor is Node3D:
+		spawn_world_drop("relic", (actor as Node3D).position, str(reward.get("reward_label", "Relic")))
 	if player != null and player.has_method("refresh_view_model"):
 		player.refresh_view_model()
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 		audio_ref.play_named_sfx("part_reclaim")
 		audio_ref.set_intensity(audio_ref.Intensity.CALM)
 	if hud != null:
-		var msg := "Reclaimed: %s! %s" % [str(reward.get("reward_label", "")), str(reward.get("memory_fragment", ""))]
+		var b_name := str(reward.get("boss_name", "Warden"))
+		var defeat_line := str(reward.get("defeat_line", ""))
+		if defeat_line != "":
+			hud.show_boss_dialogue(b_name, defeat_line, 5.0)
+		var mem := str(reward.get("memory_fragment", ""))
+		if mem != "":
+			hud.show_vision_flashback(mem, 6.0)
+		var msg := "Reclaimed: %s! %s" % [str(reward.get("reward_label", "")), mem]
 		hud.show_banner(msg, 7.0)
 		if str(reward.get("reward_type", "")) == "victory":
-			hud.show_victory_screen(str(reward.get("memory_fragment", "")))
+			if player != null and player.has_method("set_mouse_captured"):
+				player.set_mouse_captured(false)
+			hud.show_victory_screen(mem)
+	_hud_dirty = true
 	_refresh_hud()
 
 
 func _on_player_damaged(_info: Dictionary) -> void:
 	if hud != null:
 		hud.trigger_damage_flash(0.75)
+	_hud_dirty = true
 	_refresh_hud()
 
 
 func _on_player_died() -> void:
+	if player != null and player.has_method("set_mouse_captured"):
+		player.set_mouse_captured(false)
 	if hud != null:
 		hud.show_death_screen()
 
@@ -430,6 +634,8 @@ func _on_player_died() -> void:
 func _on_resume_requested() -> void:
 	if gm_ref != null and gm_ref.game_state != null:
 		gm_ref.game_state.transition(GameState.State.PLAYING)
+	if player != null and player.has_method("set_mouse_captured"):
+		player.set_mouse_captured(true)
 
 
 func _on_retry_requested() -> void:
@@ -440,6 +646,8 @@ func _on_retry_requested() -> void:
 
 
 func _on_main_menu_requested() -> void:
+	if player != null and player.has_method("set_mouse_captured"):
+		player.set_mouse_captured(false)
 	if gm_ref != null and gm_ref.game_state != null:
 		gm_ref.game_state.transition(GameState.State.MENU)
 	if scene_ref != null and scene_ref.has_method("go_to"):
@@ -454,6 +662,7 @@ func _on_upgrade_purchased(upgrade_id: String) -> void:
 			hud.show_banner("Shrine blessing granted!", 2.5)
 	elif hud != null:
 		hud.show_banner("Not enough coins for that blessing.", 2.5)
+	_hud_dirty = true
 	_refresh_hud()
 
 
@@ -478,7 +687,11 @@ func _refresh_hud() -> void:
 	var b_max: float = float(boss_actor.max_health_value()) if (boss_actor != null and boss_actor.is_alive()) else 0.0
 	hud.update_hud(set_number, level_number, weapon_str, b_name, b_hp, b_max)
 	if player != null and not maze_data.is_empty():
-		hud.set_minimap_data(maze_data["grid"], world_to_cell(player.position), maze_data["boss_cell"])
+		var cur_cell := world_to_cell(player.position)
+		if cur_cell != _last_player_cell:
+			_last_player_cell = cur_cell
+			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"])
+	_hud_dirty = false
 
 
 func _physics_process(delta: float) -> void:
@@ -488,41 +701,76 @@ func _physics_process(delta: float) -> void:
 		if gm_ref != null and gm_ref.game_state != null:
 			if gm_ref.game_state.is_playing():
 				gm_ref.game_state.transition(GameState.State.PAUSED)
+				player.set_mouse_captured(false)
 				if hud != null:
 					hud.toggle_pause(true)
 			elif gm_ref.game_state.state == GameState.State.PAUSED:
 				gm_ref.game_state.transition(GameState.State.PLAYING)
+				player.set_mouse_captured(true)
 				if hud != null:
 					hud.hide_all_modals()
 	if Input.is_action_just_pressed("codex") and hud != null:
-		hud.toggle_codex(not hud.codex_panel.visible)
+		var show_codex: bool = not bool(hud.codex_panel.visible)
+		hud.toggle_codex(show_codex)
+		player.set_mouse_captured(not show_codex)
 
 	if gm_ref != null and gm_ref.game_state != null and not gm_ref.game_state.is_playing():
 		return
 
+	var wall_fn := Callable(self, "is_world_point_wall")
 	if Input.is_action_just_pressed("attack"):
-		player.perform_attack(all_targets())
+		player.perform_attack(live_targets, "", wall_fn)
+		_hud_dirty = true
 	elif Input.is_action_just_pressed("alt_attack"):
-		player.perform_attack(all_targets(), "kick")
+		player.perform_attack(live_targets, "kick", wall_fn)
+		_hud_dirty = true
+	elif InputMap.has_action("left_ability") and Input.is_action_just_pressed("left_ability"):
+		player.perform_left_hand_attack(live_targets, wall_fn)
+		_hud_dirty = true
+
+	if projectile_pool != null and projectile_pool.active_count() > 0:
+		if projectile_pool.step_all(delta, live_targets, gm_ref, wall_fn) > 0:
+			_hud_dirty = true
+
+	var ppos: Vector3 = player.position
+	collect_nearby_drops(ppos)
+	check_lava_hazard(ppos, delta)
+
+	# Periodic spatial whisper cue in Hell corridors.
+	_whisper_timer -= delta
+	if _whisper_timer <= 0.0:
+		_whisper_timer = 14.0
+		if audio_ref != null and audio_ref.has_method("play_whisper"):
+			audio_ref.play_whisper(ppos + Vector3(3.0, 1.5, -3.0))
 
 	var active_combat := false
 	for e in enemies:
 		if e != null and is_instance_valid(e) and e.is_alive():
-			var intent: String = e.step_actor(player.position, delta, player)
+			var los: bool = player.has_line_of_sight(ppos + Vector3(0.0, 1.2, 0.0), e.position + Vector3(0.0, 1.2, 0.0), wall_fn)
+			var intent: String = e.step_actor(ppos, delta, player, maze_data, CELL_SIZE, los)
 			if intent == "chase" or intent == "attack":
 				active_combat = true
 
 	if boss_actor != null and is_instance_valid(boss_actor) and boss_actor.is_alive():
-		var b_dist: float = player.position.distance_to(boss_actor.position)
-		if b_dist <= 16.0:
+		var b_dist_sq: float = ppos.distance_squared_to(boss_actor.position)
+		if b_dist_sq <= 256.0:
 			if not boss_engaged:
 				boss_engaged = true
+				_hud_dirty = true
 				if audio_ref != null and audio_ref.has_method("set_intensity"):
 					audio_ref.set_intensity(audio_ref.Intensity.BOSS)
 				if hud != null and boss_actor.boss_model != null:
+					hud.show_boss_dialogue(boss_actor.boss_model.boss_name, boss_actor.boss_model.intro_line, 4.5)
 					hud.show_banner(boss_actor.boss_model.intro_line, 4.5)
-			boss_actor.step_actor(player.position, delta, player)
+			var b_los: bool = player.has_line_of_sight(ppos + Vector3(0.0, 1.2, 0.0), boss_actor.position + Vector3(0.0, 1.4, 0.0), wall_fn)
+			boss_actor.step_actor(ppos, delta, player, maze_data, CELL_SIZE, b_los)
 	elif active_combat and audio_ref != null and audio_ref.has_method("set_intensity"):
 		audio_ref.set_intensity(audio_ref.Intensity.COMBAT)
 
-	_refresh_hud()
+	var cur_cell := world_to_cell(ppos)
+	if cur_cell != _last_player_cell:
+		_last_player_cell = cur_cell
+		if hud != null and not maze_data.is_empty():
+			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"])
+	if _hud_dirty:
+		_refresh_hud()

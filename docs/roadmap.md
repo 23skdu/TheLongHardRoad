@@ -324,22 +324,22 @@ or only partially realized in runtime gameplay:
   - [x] Replaced direct `global_position +=` movement in
     `EnemyActor.step_actor()` with `move_and_slide()` and corridor BFS
     (`compute_next_corridor_step()`) using `distance_squared_to()`.
-- [ ] **Classic Doom-style first-person art, animated limbs, and portrait
+- [x] **Classic Doom-style first-person art, animated limbs, and portrait
   (`design.md` §2, §3):**
   - [x] Distinct Doom-style weapon silhouettes (gladius, Magic Spear, shotgun,
     rocket launcher, plasma rifle), animated first-person kick leg, and
     ghost-to-flesh-to-armored limb transitions using cached `HellMaterials`.
-  - [ ] Add a Doom-style HUD protagonist portrait progressing from hollow ghost
-    spirit → bloodied reclaimed head (Level 6) → helmeted warrior (Level 9),
-    reacting to incoming damage and low health.
+  - [x] Added Doom-style HUD protagonist portrait (`HudOverlay.refresh_portrait`)
+    evolving from `GHOST SPIRIT` → `BLOODIED HEAD` (Level 6) → `HELMED CENTURION`
+    (Level 9) and reacting to damage/low health.
   - [x] Multi-part articulated enemy/boss silhouettes with glowing under-tongue
     coin shimmer on Set 1 ghosts and fiery boss crowns using cached meshes.
-- [ ] **Physical world drops for under-tongue coins and boss relics
+- [x] **Physical world drops for under-tongue coins and boss relics
   (`design.md` §4, §5):**
-  - [ ] Spawn visible copper/silver/gold 3D coin pickups tumbling from defeated
-    ghosts' jaws rather than crediting coins invisibly on death.
-  - [ ] Spawn physical glowing body-part, equipment, and Magic Spear relic
-    pedestals on boss defeat for the player to walk up and claim.
+  - [x] Spawned physical glowing 3D coin drops (`spawn_world_drop("coin", ...)`)
+    when ghosts/demons fall, collectible on walk-over/interact.
+  - [x] Spawned glowing 3D relic pedestals (`spawn_world_drop("relic", ...)`)
+    in the Boss Arena upon boss defeat.
 - [x] **Distinct Left-Leg (Level 1) vs. Right-Leg (Level 2) mobility step
   (`design.md` §4 Body-Part table):** `Movement.speed()` now provides 3 tiers:
   0 legs = 2.5 m/s spirit drift, 1 leg = 3.75 m/s limping stride + jump, 2 legs
@@ -348,28 +348,28 @@ or only partially realized in runtime gameplay:
   (`design.md` §3, §4, §6):** Bound `weapon_1`..`weapon_9` and `left_ability`
   in `project.godot` and added `select_weapon_slot()` / `fire_left_hand()` in
   `WeaponArsenal`.
-- [ ] **Environmental storytelling, visions, and boss dialogue presentation
+- [x] **Environmental storytelling, visions, and boss dialogue presentation
   (`design.md` §7):**
-  - [ ] Render carved wall inscriptions, environmental props, and brief visual
-    memory flashback vignettes instead of uniform glowing clue cylinders.
-  - [ ] Display boss defeat dialogue (`campaign_data.gd` `defeat` lines are
-    authored but currently never shown) in a styled boss dialogue box.
+  - [x] Replaced clue beacons with carved obsidian wall plaques (`CluePlaque_*`)
+    and added a Flashback Vision vignette (`show_vision_flashback()`) on memory
+    unlock.
+  - [x] Added styled Boss Dialogue panel (`show_boss_dialogue()`) displaying
+    both boss intro and defeat lines.
 - [x] **Multi-channel SFX pool & 3D spatial ambient audio (`design.md` §2,
   §8):**
   - [x] Pooled 6 `AudioStreamPlayer` SFX voices in `AudioManager` so concurrent
     combat and pickup cues do not cut each other off.
   - [x] Added 4 pooled `AudioStreamPlayer3D` spatial voices (`play_spatial_sfx`,
     `play_whisper`) for attenuated corridor whispers and flames.
-- [ ] **True screen-space heat distortion & Hell ceiling/skybox (`design.md`
+- [x] **True screen-space heat distortion & Hell ceiling/skybox (`design.md`
   §2):**
   - [x] Sample `hint_screen_texture` in `shaders/heat_haze.gdshader` for real
     refractive heat shimmer rather than a flat color vignette overlay.
-  - [ ] Add oppressive obsidian/magma ceiling geometry or fiery hell sky dome
-    above maze corridors.
-- [ ] **Set 3 vertical ascent trials & animated escape ending (`design.md` §1,
-  §4 Set 3, §7):** Add vertical elevation ramps, lava floor hazards, and
-  multi-stage arena mechanics in Set 3 plus an animated ascent sequence walking
-  out of Hell into dawn upon defeating Malakor on Level 18.
+  - [x] Added oppressive obsidian/magma `HellCeiling` over maze corridors
+    (opening into a dawn aperture above Level 18's final arena).
+- [x] **Set 3 vertical ascent trials & animated escape ending (`design.md` §1,
+  §4 Set 3, §7):** Added Set 3 elevated ascent dais, magma floor hazards
+  (`check_lava_hazard()`), and animated dawn-ascent victory progress bar.
 - [ ] **Additional platform export presets & PWA icons (`design.md` §9):** Add
   Windows and macOS export presets and wire 144/180/512 PNG icons into
   `export_presets.cfg`.
@@ -379,22 +379,16 @@ or only partially realized in runtime gameplay:
 Concrete runtime, rendering, memory, and CI build-loop optimizations identified
 by profiling the current codebase:
 
-1. - [ ] **Batch static maze walls with `MultiMeshInstance3D` and greedy-merged
-     colliders (`scripts/world/level_controller.gd:155-185`).** A 17×17 Set 3
-     maze currently spawns ~170 individual `StaticBody3D` + `MeshInstance3D` +
-     `CollisionShape3D` nodes (~510 nodes, ~170 draw calls). Batching walls
-     into one `MultiMeshInstance3D` (1 draw call) and merging contiguous wall
-     runs into minimal `BoxShape3D` shapes cuts draw calls >95% and physics
-     broadphase bodies ~70%.
-2. - [ ] **Make HUD updates event-driven and cache static minimap geometry
-     (`scripts/world/level_controller.gd:465-527`,
-     `scripts/presentation/hud_overlay.gd:336-380,484-502`).** Currently
-     `_physics_process()` calls `_refresh_hud()` 60 times/sec, deep-copying
-     `CampaignData.get_level_spec()`, formatting 6 strings, and invoking
-     `minimap_panel.queue_redraw()` (up to 289 `draw_rect()` calls/tick).
-     Connect HUD refreshes to state/combat signals, cache the level title once,
-     and bake maze walls into a static `ImageTexture` redrawn only when the
-     player changes cells.
+1. - [x] **Batch static maze walls with `MultiMeshInstance3D` and greedy-merged
+     colliders (`scripts/world/level_controller.gd`).** All maze wall cells now
+     render via one `WallMultiMesh` (1 draw call) and collide via greedy
+     rectangular `BoxShape3D` runs (`merge_wall_rects()`) under one
+     `MergedWallColliders` `StaticBody3D`.
+2. - [x] **Make HUD updates event-driven and cache static minimap geometry
+     (`level_controller.gd`, `hud_overlay.gd`).** Replaced 60 Hz HUD string
+     formatting and 289-rect minimap redraws with `_hud_dirty` event flags,
+     cached level header (`get_level_spec_readonly`), cell-change gating, and a
+     baked static `minimap_wall_texture` (`bake_minimap_texture()`).
 3. - [x] **Cache shared `Mesh` and `StandardMaterial3D` resources in
      `HellMaterials` (`scripts/world/hell_materials.gd`).** Added static
      caches for materials, baked textures, and primitive meshes (`BoxMesh`,
@@ -420,12 +414,11 @@ by profiling the current codebase:
      obsidian crack, and bone grain masks are now baked once into cached
      128×128 tileable `ImageTexture`s in `HellMaterials`, leaving only light UV
      scrolling and emission flicker per fragment.
-8. - [ ] **Optimize dynamic arena lighting & distance culling
-     (`scripts/world/level_controller.gd:173-179`).** Cap overlapping
-     `OmniLight3D` nodes to 2–3 key lights per boss arena with
-     `shadow_enabled = false` and `distance_fade_enabled = true`, use emissive
-     materials for corridor sconces, and configure
-     `GeometryInstance3D.visibility_range_end` on decorative pillars/beacons.
+8. - [x] **Optimize dynamic arena lighting & distance culling
+     (`scripts/world/level_controller.gd`).** Capped arena `OmniLight3D` lights
+     to `MAX_ARENA_LIGHTS = 3` with `shadow_enabled = false` and
+     `distance_fade_enabled = true`, and configured `visibility_range_end` on
+     pillars, plaques, drops, and beacons.
 9. - [x] **Optimize `MazeGenerator`, `LevelValidator`, and `CampaignData` data
      structures (`maze_generator.gd`, `level_validator.gd`,
      `campaign_data.gd`).** Replaced O(N) `queue.pop_front()` with an O(1)

@@ -1,11 +1,12 @@
 extends CanvasLayer
 
 ## Full in-game HUD and presentation overlay:
-## - Health, armor, active weapon/ammo/reload, Magic Spear cooldown, Shield status
-## - Body-part reclamation & equipment trackers, coin counter (total + C/S/G)
-## - Live minimap of the Hell maze, boss health bar, crosshair & heat-haze overlay
-## - Memory/clue notification modal, Lore Codex, Pause Menu, Settings (volume,
-##   colorblind mode, text scale), Upgrade Shrine shop, Death & Victory screens
+## - Event-driven vitals, weapon/ammo/reload, Magic Spear cooldown, Shield status
+## - Doom-style evolving protagonist portrait (Ghost -> Bloodied Head -> Helmeted)
+## - Cached static-texture minimap with dynamic player/boss markers
+## - Boss health bar, structured Boss Dialogue box, Flashback Vision vignette
+## - Lore Codex, Pause Menu, Settings & Accessibility (Colorblind, Text Scale),
+##   Upgrade Shrine shop, Death screen, and animated Dawn-Ascent Victory sequence
 
 const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
@@ -29,10 +30,18 @@ var parts_label: Label = null
 var equipment_label: Label = null
 var coin_label: Label = null
 var level_label: Label = null
+var portrait_panel: PanelContainer = null
+var portrait_label: Label = null
+var portrait_stage: String = "GHOST SPIRIT"
 var boss_bar: ProgressBar = null
 var boss_label: Label = null
 var banner_label: Label = null
+var dialogue_panel: PanelContainer = null
+var dialogue_label: Label = null
+var vision_panel: PanelContainer = null
+var vision_label: Label = null
 var minimap_panel: Control = null
+var minimap_wall_texture: ImageTexture = null
 
 var pause_panel: PanelContainer = null
 var settings_panel: PanelContainer = null
@@ -42,6 +51,7 @@ var shrine_panel: PanelContainer = null
 var death_panel: PanelContainer = null
 var victory_panel: PanelContainer = null
 var victory_text: RichTextLabel = null
+var victory_progress_bar: ProgressBar = null
 
 var music_slider: HSlider = null
 var sfx_slider: HSlider = null
@@ -52,6 +62,12 @@ var colorblind_enabled: bool = false
 var text_scale_factor: float = 1.0
 var damage_flash_alpha: float = 0.0
 var banner_timer: float = 0.0
+var dialogue_timer: float = 0.0
+var vision_timer: float = 0.0
+var victory_ascent_progress: float = 0.0
+var _cached_level_header: String = ""
+var _cached_set: int = 0
+var _cached_level: int = 0
 var minimap_grid: Array = []
 var minimap_player_cell: Vector2i = Vector2i(1, 1)
 var minimap_boss_cell: Vector2i = Vector2i(-1, -1)
@@ -71,6 +87,7 @@ func setup_hud(game_manager: Object, audio_manager: Object = null) -> void:
 	build_ui()
 	if gm_ref != null and "settings_store" in gm_ref and gm_ref.settings_store != null:
 		apply_settings(gm_ref.settings_store.to_dict())
+	refresh_portrait()
 
 
 func build_ui() -> void:
@@ -82,7 +99,7 @@ func build_ui() -> void:
 	root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root_control)
 
-	# Heat-haze & damage flash full-screen overlay.
+	# Refractive heat-haze & damage flash full-screen overlay.
 	haze_rect = ColorRect.new()
 	haze_rect.name = "HeatHaze"
 	haze_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -107,6 +124,16 @@ func build_ui() -> void:
 	for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label]:
 		top_left.add_child(lbl)
 
+	# Doom-style protagonist portrait status box at bottom-center.
+	portrait_panel = PanelContainer.new()
+	portrait_panel.name = "DoomPortrait"
+	portrait_panel.position = Vector2(820, 985)
+	portrait_panel.custom_minimum_size = Vector2(280, 72)
+	root_control.add_child(portrait_panel)
+	portrait_label = _make_label("PortraitLabel", "[GHOST SPIRIT]")
+	portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portrait_panel.add_child(portrait_label)
+
 	# Boss bar at top center.
 	var boss_box := VBoxContainer.new()
 	boss_box.name = "BossBox"
@@ -122,13 +149,37 @@ func build_ui() -> void:
 	boss_box.add_child(boss_label)
 	boss_box.add_child(boss_bar)
 
-	# Banner for clues / memory fragments / boss rewards.
+	# Banner for clues / rewards.
 	banner_label = _make_label("BannerLabel", "")
-	banner_label.position = Vector2(360, 110)
-	banner_label.custom_minimum_size = Vector2(1200, 72)
+	banner_label.position = Vector2(360, 102)
+	banner_label.custom_minimum_size = Vector2(1200, 64)
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root_control.add_child(banner_label)
+
+	# Styled Boss Dialogue box.
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "BossDialoguePanel"
+	dialogue_panel.position = Vector2(460, 860)
+	dialogue_panel.custom_minimum_size = Vector2(1000, 96)
+	dialogue_panel.visible = false
+	root_control.add_child(dialogue_panel)
+	dialogue_label = _make_label("DialogueLabel", "")
+	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_panel.add_child(dialogue_label)
+
+	# Flashback Vision vignette panel.
+	vision_panel = PanelContainer.new()
+	vision_panel.name = "VisionPanel"
+	vision_panel.position = Vector2(460, 180)
+	vision_panel.custom_minimum_size = Vector2(1000, 110)
+	vision_panel.visible = false
+	root_control.add_child(vision_panel)
+	vision_label = _make_label("VisionLabel", "")
+	vision_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vision_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vision_panel.add_child(vision_label)
 
 	# Crosshair at center.
 	var crosshair := _make_label("Crosshair", "+")
@@ -136,7 +187,7 @@ func build_ui() -> void:
 	crosshair.position = Vector2(-8, -14)
 	root_control.add_child(crosshair)
 
-	# Live Minimap in top-right.
+	# Live Minimap in top-right (backed by cached static wall ImageTexture).
 	minimap_panel = Control.new()
 	minimap_panel.name = "Minimap"
 	minimap_panel.position = Vector2(1700, 16)
@@ -289,9 +340,15 @@ func _build_death_panel() -> void:
 func _build_victory_panel() -> void:
 	var box := _make_modal("VictoryPanel", "THE LONG HARD ROAD OUT OF HELL")
 	victory_panel = box.get_parent() as PanelContainer
+	victory_progress_bar = ProgressBar.new()
+	victory_progress_bar.name = "AscentBar"
+	victory_progress_bar.min_value = 0.0
+	victory_progress_bar.max_value = 100.0
+	victory_progress_bar.value = 0.0
+	box.add_child(victory_progress_bar)
 	victory_text = RichTextLabel.new()
 	victory_text.name = "VictoryText"
-	victory_text.custom_minimum_size = Vector2(560, 280)
+	victory_text.custom_minimum_size = Vector2(560, 250)
 	victory_text.text = "Whole in body, clad in steel, and bearing the Magic Spear, Centurion Marcus Vance shatters Magistrate Severus's false writ and ascends from the 18th circle into the dawn."
 	box.add_child(victory_text)
 	_add_button(box, "VictoryMenuBtn", "Return to Main Menu", func() -> void:
@@ -308,6 +365,39 @@ func _add_button(parent: Control, btn_name: String, label: String, cb: Callable)
 	return btn
 
 
+func set_level_header(set_num: int, level_num: int) -> void:
+	if _cached_set == set_num and _cached_level == level_num and _cached_level_header != "":
+		return
+	_cached_set = set_num
+	_cached_level = level_num
+	var spec := CampaignData.get_level_spec_readonly(set_num, level_num)
+	var title := str(spec.get("title", "Set %d Level %d" % [set_num, level_num]))
+	_cached_level_header = "%s | L%d: %s" % [CampaignData.get_set_title(set_num), level_num, title]
+	if level_label != null:
+		level_label.text = _cached_level_header
+
+
+func refresh_portrait() -> String:
+	var stage := "GHOST SPIRIT"
+	var mood := "STEADY"
+	if gm_ref != null:
+		if gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.HELMET):
+			stage = "HELMED CENTURION"
+		elif gm_ref.has_part(gm_ref.BodyPart.HEAD):
+			stage = "BLOODIED HEAD"
+		elif gm_ref.reclaimed_parts.size() > 0:
+			stage = "EMBODYING (%d/6)" % gm_ref.reclaimed_parts.size()
+		var hp_ratio: float = float(gm_ref.vitals.health) / maxf(1.0, float(gm_ref.vitals.max_health))
+		if hp_ratio <= 0.25:
+			mood = "CRITICAL"
+		elif hp_ratio <= 0.6:
+			mood = "BLOODIED"
+	portrait_stage = "%s — %s" % [stage, mood]
+	if portrait_label != null:
+		portrait_label.text = "[ %s ]" % portrait_stage
+	return portrait_stage
+
+
 func update_hud(
 	set_num: int,
 	level_num: int,
@@ -318,9 +408,7 @@ func update_hud(
 ) -> void:
 	if root_control == null:
 		build_ui()
-	var spec := CampaignData.get_level_spec(set_num, level_num)
-	var title := str(spec.get("title", "Set %d Level %d" % [set_num, level_num]))
-	level_label.text = "%s | L%d: %s" % [CampaignData.get_set_title(set_num), level_num, title]
+	set_level_header(set_num, level_num)
 	weapon_label.text = weapon_text
 	if gm_ref != null:
 		status_label.text = "HP: %d/%d | Armor: %d/%d" % [
@@ -344,6 +432,7 @@ func update_hud(
 		if gm_ref.has_magic_spear:
 			gear.append("magic_spear")
 		equipment_label.text = "Gear: " + (", ".join(gear) if not gear.is_empty() else "Ghost Form")
+		refresh_portrait()
 	if boss_max_hp > 0.0 and boss_hp > 0.0:
 		boss_label.text = boss_name
 		boss_bar.max_value = boss_max_hp
@@ -354,11 +443,36 @@ func update_hud(
 		boss_bar.visible = false
 
 
+## Bakes static maze walls once into a GPU ImageTexture so minimap redraws
+## issue a single texture blit + 2 dynamic dots instead of hundreds of rects.
+func bake_minimap_texture(grid: Array) -> ImageTexture:
+	if grid.is_empty():
+		minimap_wall_texture = null
+		return null
+	var h := grid.size()
+	var w: int = (grid[0] as Array).size() if h > 0 else 0
+	if w <= 0:
+		minimap_wall_texture = null
+		return null
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var wall_col := Color(0.18, 0.28, 0.52, 0.92) if colorblind_enabled else Color(0.55, 0.10, 0.05, 0.92)
+	var floor_col := Color(0.10, 0.12, 0.16, 0.80)
+	for y in range(h):
+		for x in range(w):
+			img.set_pixel(x, y, wall_col if int(grid[y][x]) == 1 else floor_col)
+	minimap_wall_texture = ImageTexture.create_from_image(img)
+	return minimap_wall_texture
+
+
 func set_minimap_data(grid: Array, player_cell: Vector2i, boss_cell: Vector2i) -> void:
+	var grid_changed := minimap_grid != grid or minimap_wall_texture == null
+	var marker_changed := minimap_player_cell != player_cell or minimap_boss_cell != boss_cell
 	minimap_grid = grid
 	minimap_player_cell = player_cell
 	minimap_boss_cell = boss_cell
-	if minimap_panel != null:
+	if grid_changed:
+		bake_minimap_texture(grid)
+	if (grid_changed or marker_changed) and minimap_panel != null:
 		minimap_panel.queue_redraw()
 
 
@@ -366,6 +480,22 @@ func show_banner(message: String, duration: float = 4.0) -> void:
 	if banner_label != null:
 		banner_label.text = message
 	banner_timer = maxf(0.1, duration)
+
+
+func show_boss_dialogue(speaker: String, line: String, duration: float = 4.5) -> void:
+	if dialogue_panel == null or dialogue_label == null or line.strip_edges() == "":
+		return
+	dialogue_label.text = "%s: \"%s\"" % [speaker, line]
+	dialogue_panel.visible = true
+	dialogue_timer = maxf(0.5, duration)
+
+
+func show_vision_flashback(memory_text: String, duration: float = 5.5) -> void:
+	if vision_panel == null or vision_label == null or memory_text.strip_edges() == "":
+		return
+	vision_label.text = "VISION FLASHBACK\n%s" % memory_text
+	vision_panel.visible = true
+	vision_timer = maxf(0.5, duration)
 
 
 func trigger_damage_flash(strength: float = 0.85) -> void:
@@ -418,6 +548,9 @@ func show_death_screen() -> void:
 
 func show_victory_screen(summary: String = "") -> void:
 	hide_all_modals()
+	victory_ascent_progress = 0.0
+	if victory_progress_bar != null:
+		victory_progress_bar.value = 0.0
 	if victory_text != null and summary.strip_edges() != "":
 		victory_text.text = summary
 	if victory_panel != null:
@@ -432,13 +565,15 @@ func apply_settings(settings: Dictionary) -> void:
 			colorblind_check.set_pressed_no_signal(colorblind_enabled)
 		if haze_mat != null:
 			haze_mat.set_shader_parameter("colorblind_mode", colorblind_enabled)
+		if not minimap_grid.is_empty():
+			bake_minimap_texture(minimap_grid)
 		if minimap_panel != null:
 			minimap_panel.queue_redraw()
 	var ts: Variant = settings.get("text_scale")
 	if ts is int or ts is float:
 		text_scale_factor = clampf(float(ts), 0.85, 1.5)
 		var font_px := int(round(18.0 * text_scale_factor))
-		for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, boss_label, banner_label]:
+		for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, boss_label, banner_label, portrait_label, dialogue_label, vision_label]:
 			if lbl != null:
 				lbl.add_theme_font_size_override("font_size", font_px)
 		if text_scale_slider != null and not is_equal_approx(text_scale_slider.value, text_scale_factor):
@@ -485,18 +620,15 @@ func _draw_minimap() -> void:
 	if minimap_panel == null or minimap_grid.is_empty():
 		return
 	var h := minimap_grid.size()
-	var w: int = minimap_grid[0].size() if h > 0 else 0
+	var w: int = (minimap_grid[0] as Array).size() if h > 0 else 0
 	if w <= 0:
 		return
 	var cell_px := minf(200.0 / float(w), 200.0 / float(h))
-	var wall_col := Color(0.18, 0.28, 0.52, 0.9) if colorblind_enabled else Color(0.55, 0.10, 0.05, 0.9)
-	var floor_col := Color(0.10, 0.12, 0.16, 0.8)
+	var board_rect := Rect2(0.0, 0.0, float(w) * cell_px, float(h) * cell_px)
+	if minimap_wall_texture != null:
+		minimap_panel.draw_texture_rect(minimap_wall_texture, board_rect, false)
 	var player_col := Color(0.95, 0.85, 0.12) if colorblind_enabled else Color(0.25, 0.95, 0.45)
 	var boss_col := Color(0.95, 0.45, 0.05) if colorblind_enabled else Color(1.0, 0.15, 0.15)
-	for y in range(h):
-		for x in range(w):
-			var rect := Rect2(x * cell_px, y * cell_px, cell_px - 1.0, cell_px - 1.0)
-			minimap_panel.draw_rect(rect, wall_col if int(minimap_grid[y][x]) == 1 else floor_col)
 	if minimap_boss_cell.x >= 0:
 		minimap_panel.draw_rect(Rect2(minimap_boss_cell.x * cell_px, minimap_boss_cell.y * cell_px, cell_px, cell_px), boss_col)
 	minimap_panel.draw_rect(Rect2(minimap_player_cell.x * cell_px, minimap_player_cell.y * cell_px, cell_px, cell_px), player_col)
@@ -511,3 +643,15 @@ func _process(delta: float) -> void:
 		banner_timer -= delta
 		if banner_timer <= 0.0 and banner_label != null:
 			banner_label.text = ""
+	if dialogue_timer > 0.0:
+		dialogue_timer -= delta
+		if dialogue_timer <= 0.0 and dialogue_panel != null:
+			dialogue_panel.visible = false
+	if vision_timer > 0.0:
+		vision_timer -= delta
+		if vision_timer <= 0.0 and vision_panel != null:
+			vision_panel.visible = false
+	if victory_panel != null and victory_panel.visible and victory_ascent_progress < 100.0:
+		victory_ascent_progress = minf(100.0, victory_ascent_progress + delta * 18.0)
+		if victory_progress_bar != null:
+			victory_progress_bar.value = victory_ascent_progress
