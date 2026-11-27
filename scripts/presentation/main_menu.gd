@@ -1,8 +1,8 @@
 extends Control
 
 ## Main menu presentation with bloody skull emblem, flickering Hell flame
-## backdrop, New Game ("Descend"), Continue from Save Slot, Settings &
-## Accessibility controls, and Lore Codex preview.
+## backdrop, New Game ("Descend"), Continue from Save Slot, non-overlapping
+## Settings & Accessibility modal, and version/commit SHA display.
 
 const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
@@ -12,6 +12,7 @@ const BuildInfo := preload("res://scripts/gameplay/build_info.gd")
 
 var continue_button: Button = null
 var settings_button: Button = null
+var settings_backdrop: ColorRect = null
 var settings_panel: PanelContainer = null
 var version_label: Label = null
 var music_slider: HSlider = null
@@ -26,20 +27,39 @@ func _ready() -> void:
 	_refresh_continue_state()
 
 
+func _make_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.03, 0.03, 0.97)
+	style.border_color = Color(0.75, 0.18, 0.08, 0.95)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 24.0
+	style.content_margin_right = 24.0
+	style.content_margin_top = 24.0
+	style.content_margin_bottom = 24.0
+	return style
+
+
 func _build_extra_controls() -> void:
 	if get_node_or_null("ContinueButton") != null:
 		continue_button = get_node("ContinueButton") as Button
 		settings_button = get_node_or_null("SettingsButton") as Button
+		settings_backdrop = get_node_or_null("SettingsBackdrop") as ColorRect
+		settings_panel = get_node_or_null("MenuSettingsPanel") as PanelContainer
 		return
+
+	var title_lbl := get_node_or_null("Title") as Label
+	if title_lbl != null:
+		title_lbl.add_theme_font_size_override("font_size", 32)
 
 	continue_button = Button.new()
 	continue_button.name = "ContinueButton"
 	continue_button.text = "Continue"
 	continue_button.set_anchors_preset(Control.PRESET_CENTER)
-	continue_button.offset_left = -80.0
-	continue_button.offset_top = 72.0
-	continue_button.offset_right = 80.0
-	continue_button.offset_bottom = 108.0
+	continue_button.offset_left = -120.0
+	continue_button.offset_top = 68.0
+	continue_button.offset_right = 120.0
+	continue_button.offset_bottom = 116.0
 	continue_button.pressed.connect(_on_continue_pressed)
 	add_child(continue_button)
 
@@ -47,29 +67,40 @@ func _build_extra_controls() -> void:
 	settings_button.name = "SettingsButton"
 	settings_button.text = "Settings"
 	settings_button.set_anchors_preset(Control.PRESET_CENTER)
-	settings_button.offset_left = -80.0
-	settings_button.offset_top = 120.0
-	settings_button.offset_right = 80.0
-	settings_button.offset_bottom = 156.0
+	settings_button.offset_left = -120.0
+	settings_button.offset_top = 132.0
+	settings_button.offset_right = 120.0
+	settings_button.offset_bottom = 180.0
 	settings_button.pressed.connect(_on_settings_pressed)
 	add_child(settings_button)
+
+	settings_backdrop = ColorRect.new()
+	settings_backdrop.name = "SettingsBackdrop"
+	settings_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_backdrop.color = Color(0.03, 0.01, 0.01, 0.80)
+	settings_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_backdrop.visible = false
+	add_child(settings_backdrop)
 
 	settings_panel = PanelContainer.new()
 	settings_panel.name = "MenuSettingsPanel"
 	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	settings_panel.offset_left = -220.0
-	settings_panel.offset_top = -140.0
-	settings_panel.offset_right = 220.0
-	settings_panel.offset_bottom = 140.0
+	settings_panel.offset_left = -260.0
+	settings_panel.offset_top = -190.0
+	settings_panel.offset_right = 260.0
+	settings_panel.offset_bottom = 190.0
+	settings_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	settings_panel.visible = false
 	add_child(settings_panel)
 
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
 	settings_panel.add_child(box)
 
 	var hdr := Label.new()
 	hdr.text = "Audio & Accessibility"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 22)
 	box.add_child(hdr)
 
 	var m_lbl := Label.new()
@@ -100,9 +131,17 @@ func _build_extra_controls() -> void:
 	box.add_child(colorblind_check)
 
 	var close_btn := Button.new()
-	close_btn.text = "Close"
+	close_btn.text = "Back to Menu"
+	close_btn.custom_minimum_size = Vector2(0, 42)
 	close_btn.pressed.connect(_on_settings_pressed)
 	box.add_child(close_btn)
+
+
+func _set_primary_menu_visible(show_primary: bool) -> void:
+	for node_name in ["SkullEmblem", "Title", "StartButton", "ContinueButton", "SettingsButton"]:
+		var n := get_node_or_null(node_name) as CanvasItem
+		if n != null:
+			n.visible = show_primary
 
 
 func _refresh_version_label() -> void:
@@ -146,8 +185,13 @@ func _on_continue_pressed() -> void:
 
 
 func _on_settings_pressed() -> void:
-	if settings_panel != null:
-		settings_panel.visible = not settings_panel.visible
+	if settings_panel == null:
+		return
+	var opening := not settings_panel.visible
+	settings_panel.visible = opening
+	if settings_backdrop != null:
+		settings_backdrop.visible = opening
+	_set_primary_menu_visible(not opening)
 
 
 func _on_music_changed(val: float) -> void:

@@ -34,6 +34,7 @@ var level_label: Label = null
 var portrait_panel: PanelContainer = null
 var portrait_label: Label = null
 var portrait_stage: String = "GHOST SPIRIT"
+var boss_box: VBoxContainer = null
 var boss_bar: ProgressBar = null
 var boss_label: Label = null
 var banner_label: Label = null
@@ -44,6 +45,7 @@ var vision_label: Label = null
 var minimap_panel: Control = null
 var minimap_wall_texture: ImageTexture = null
 
+var modal_backdrop: ColorRect = null
 var pause_panel: PanelContainer = null
 var settings_panel: PanelContainer = null
 var codex_panel: PanelContainer = null
@@ -66,6 +68,7 @@ var banner_timer: float = 0.0
 var dialogue_timer: float = 0.0
 var vision_timer: float = 0.0
 var victory_ascent_progress: float = 0.0
+var _return_to_pause: bool = false
 var _cached_level_header: String = ""
 var _cached_set: int = 0
 var _cached_level: int = 0
@@ -110,11 +113,22 @@ func build_ui() -> void:
 	haze_rect.material = haze_mat
 	root_control.add_child(haze_rect)
 
-	# Top-left level & vitals HUD.
+	# Top-left level & vitals HUD inside a bounded, readable dark card.
+	var top_left_card := PanelContainer.new()
+	top_left_card.name = "TopLeftCard"
+	top_left_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	top_left_card.offset_left = 16.0
+	top_left_card.offset_top = 16.0
+	top_left_card.offset_right = 436.0
+	top_left_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_card.add_theme_stylebox_override("panel", _make_hud_style(0.76, 12.0))
+	root_control.add_child(top_left_card)
+
 	var top_left := VBoxContainer.new()
 	top_left.name = "TopLeftHud"
-	top_left.position = Vector2(20, 16)
-	root_control.add_child(top_left)
+	top_left.add_theme_constant_override("separation", 4)
+	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_card.add_child(top_left)
 
 	level_label = _make_label("LevelLabel", "Set I - Level 1")
 	status_label = _make_label("StatusLabel", "HP: 100/100 | Armor: 0/100")
@@ -124,78 +138,139 @@ func build_ui() -> void:
 	equipment_label = _make_label("EquipLabel", "Gear: None")
 	relics_label = _make_label("RelicsLabel", "Past-Life Relics: 0/6")
 	for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, relics_label]:
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.custom_minimum_size = Vector2(396.0, 0.0)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top_left.add_child(lbl)
 
-	# Doom-style protagonist portrait status box at bottom-center.
-	portrait_panel = PanelContainer.new()
-	portrait_panel.name = "DoomPortrait"
-	portrait_panel.position = Vector2(820, 985)
-	portrait_panel.custom_minimum_size = Vector2(280, 72)
-	root_control.add_child(portrait_panel)
-	portrait_label = _make_label("PortraitLabel", "[GHOST SPIRIT]")
-	portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	portrait_panel.add_child(portrait_label)
+	# Top-center non-overlapping vertical stack: Boss bar -> Banner -> Vision flashback.
+	var top_center := VBoxContainer.new()
+	top_center.name = "TopCenterStack"
+	top_center.anchor_left = 0.5
+	top_center.anchor_right = 0.5
+	top_center.anchor_top = 0.0
+	top_center.anchor_bottom = 0.0
+	top_center.offset_left = -420.0
+	top_center.offset_right = 420.0
+	top_center.offset_top = 16.0
+	top_center.add_theme_constant_override("separation", 10)
+	top_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_control.add_child(top_center)
 
-	# Boss bar at top center.
-	var boss_box := VBoxContainer.new()
+	boss_box = VBoxContainer.new()
 	boss_box.name = "BossBox"
-	boss_box.position = Vector2(560, 18)
-	boss_box.custom_minimum_size = Vector2(800, 64)
-	root_control.add_child(boss_box)
+	boss_box.add_theme_constant_override("separation", 4)
+	boss_box.visible = false
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_center.add_child(boss_box)
 	boss_label = _make_label("BossLabel", "")
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_bar = ProgressBar.new()
 	boss_bar.name = "BossBar"
-	boss_bar.custom_minimum_size = Vector2(800, 22)
+	boss_bar.custom_minimum_size = Vector2(760.0, 22.0)
 	boss_bar.visible = false
 	boss_box.add_child(boss_label)
 	boss_box.add_child(boss_bar)
 
-	# Banner for clues / rewards.
 	banner_label = _make_label("BannerLabel", "")
-	banner_label.position = Vector2(360, 102)
-	banner_label.custom_minimum_size = Vector2(1200, 64)
+	banner_label.custom_minimum_size = Vector2(820.0, 0.0)
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root_control.add_child(banner_label)
+	banner_label.visible = false
+	banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_center.add_child(banner_label)
 
-	# Styled Boss Dialogue box.
-	dialogue_panel = PanelContainer.new()
-	dialogue_panel.name = "BossDialoguePanel"
-	dialogue_panel.position = Vector2(460, 860)
-	dialogue_panel.custom_minimum_size = Vector2(1000, 96)
-	dialogue_panel.visible = false
-	root_control.add_child(dialogue_panel)
-	dialogue_label = _make_label("DialogueLabel", "")
-	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_panel.add_child(dialogue_label)
-
-	# Flashback Vision vignette panel.
 	vision_panel = PanelContainer.new()
 	vision_panel.name = "VisionPanel"
-	vision_panel.position = Vector2(460, 180)
-	vision_panel.custom_minimum_size = Vector2(1000, 110)
+	vision_panel.custom_minimum_size = Vector2(820.0, 0.0)
+	vision_panel.add_theme_stylebox_override("panel", _make_hud_style(0.88, 14.0))
 	vision_panel.visible = false
-	root_control.add_child(vision_panel)
+	vision_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_center.add_child(vision_panel)
 	vision_label = _make_label("VisionLabel", "")
 	vision_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vision_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vision_panel.add_child(vision_label)
 
-	# Crosshair at center.
+	# Bottom-center non-overlapping stack: Boss dialogue above Doom portrait.
+	var bottom_center := VBoxContainer.new()
+	bottom_center.name = "BottomCenterStack"
+	bottom_center.anchor_left = 0.5
+	bottom_center.anchor_right = 0.5
+	bottom_center.anchor_top = 1.0
+	bottom_center.anchor_bottom = 1.0
+	bottom_center.offset_left = -460.0
+	bottom_center.offset_right = 460.0
+	bottom_center.offset_top = -230.0
+	bottom_center.offset_bottom = -16.0
+	bottom_center.alignment = BoxContainer.ALIGNMENT_END
+	bottom_center.add_theme_constant_override("separation", 10)
+	bottom_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_control.add_child(bottom_center)
+
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "BossDialoguePanel"
+	dialogue_panel.custom_minimum_size = Vector2(880.0, 0.0)
+	dialogue_panel.add_theme_stylebox_override("panel", _make_hud_style(0.88, 14.0))
+	dialogue_panel.visible = false
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_center.add_child(dialogue_panel)
+	dialogue_label = _make_label("DialogueLabel", "")
+	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_panel.add_child(dialogue_label)
+
+	portrait_panel = PanelContainer.new()
+	portrait_panel.name = "DoomPortrait"
+	portrait_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait_panel.custom_minimum_size = Vector2(320.0, 56.0)
+	portrait_panel.add_theme_stylebox_override("panel", _make_hud_style(0.84, 10.0))
+	portrait_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_center.add_child(portrait_panel)
+	portrait_label = _make_label("PortraitLabel", "[GHOST SPIRIT]")
+	portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portrait_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	portrait_panel.add_child(portrait_label)
+
+	# Crosshair centered via anchors (never overridden with raw .position).
 	var crosshair := _make_label("Crosshair", "+")
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-8, -14)
+	crosshair.anchor_left = 0.5
+	crosshair.anchor_right = 0.5
+	crosshair.anchor_top = 0.5
+	crosshair.anchor_bottom = 0.5
+	crosshair.offset_left = -12.0
+	crosshair.offset_top = -14.0
+	crosshair.offset_right = 12.0
+	crosshair.offset_bottom = 14.0
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_control.add_child(crosshair)
 
-	# Live Minimap in top-right (backed by cached static wall ImageTexture).
+	# Live Minimap anchored top-right so it never collides across resolutions.
 	minimap_panel = Control.new()
 	minimap_panel.name = "Minimap"
-	minimap_panel.position = Vector2(1700, 16)
-	minimap_panel.custom_minimum_size = Vector2(200, 200)
+	minimap_panel.anchor_left = 1.0
+	minimap_panel.anchor_right = 1.0
+	minimap_panel.anchor_top = 0.0
+	minimap_panel.anchor_bottom = 0.0
+	minimap_panel.offset_left = -216.0
+	minimap_panel.offset_top = 16.0
+	minimap_panel.offset_right = -16.0
+	minimap_panel.offset_bottom = 216.0
+	minimap_panel.custom_minimum_size = Vector2(200.0, 200.0)
+	minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap_panel.draw.connect(_draw_minimap)
 	root_control.add_child(minimap_panel)
+
+	# Dimming backdrop rendered behind modals and above HUD readouts.
+	modal_backdrop = ColorRect.new()
+	modal_backdrop.name = "ModalBackdrop"
+	modal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal_backdrop.color = Color(0.02, 0.01, 0.01, 0.80)
+	modal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_backdrop.visible = false
+	root_control.add_child(modal_backdrop)
 
 	_build_pause_panel()
 	_build_settings_panel()
@@ -203,6 +278,19 @@ func build_ui() -> void:
 	_build_shrine_panel()
 	_build_death_panel()
 	_build_victory_panel()
+
+
+func _make_hud_style(alpha: float = 0.82, pad: float = 12.0) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.02, 0.02, alpha)
+	style.border_color = Color(0.72, 0.16, 0.08, 0.90)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = pad
+	style.content_margin_right = pad
+	style.content_margin_top = pad
+	style.content_margin_bottom = pad
+	return style
 
 
 func _make_label(lbl_name: String, initial_text: String) -> Label:
@@ -213,22 +301,29 @@ func _make_label(lbl_name: String, initial_text: String) -> Label:
 
 
 func _make_modal(panel_name: String, title_text: String) -> VBoxContainer:
+	var existing := root_control.get_node_or_null(panel_name)
+	if existing != null:
+		root_control.remove_child(existing)
+		existing.free()
 	var panel := PanelContainer.new()
 	panel.name = panel_name
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -300
-	panel.offset_top = -220
-	panel.offset_right = 300
-	panel.offset_bottom = 220
+	panel.offset_left = -330.0
+	panel.offset_top = -260.0
+	panel.offset_right = 330.0
+	panel.offset_bottom = 260.0
+	panel.add_theme_stylebox_override("panel", _make_hud_style(0.97, 24.0))
 	panel.visible = false
 	root_control.add_child(panel)
 
 	var box := VBoxContainer.new()
 	box.name = "Content"
+	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
 
 	var title := _make_label("Title", title_text)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
 	return box
 
@@ -296,7 +391,7 @@ func _build_settings_panel() -> void:
 	box.add_child(text_scale_slider)
 
 	_add_button(box, "CloseSettingsBtn", "Back", func() -> void:
-		settings_panel.visible = false
+		toggle_settings(false)
 	)
 
 
@@ -305,11 +400,12 @@ func _build_codex_panel() -> void:
 	codex_panel = box.get_parent() as PanelContainer
 	codex_text = RichTextLabel.new()
 	codex_text.name = "CodexText"
-	codex_text.custom_minimum_size = Vector2(560, 320)
+	codex_text.custom_minimum_size = Vector2(580, 340)
+	codex_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	codex_text.fit_content = false
 	box.add_child(codex_text)
 	_add_button(box, "CloseCodexBtn", "Close Codex", func() -> void:
-		codex_panel.visible = false
+		toggle_codex(false)
 	)
 
 
@@ -324,7 +420,7 @@ func _build_shrine_panel() -> void:
 			upgrade_purchased.emit(captured_id)
 		)
 	_add_button(box, "CloseShrineBtn", "Leave Shrine", func() -> void:
-		shrine_panel.visible = false
+		toggle_shrine(false)
 	)
 
 
@@ -350,7 +446,8 @@ func _build_victory_panel() -> void:
 	box.add_child(victory_progress_bar)
 	victory_text = RichTextLabel.new()
 	victory_text.name = "VictoryText"
-	victory_text.custom_minimum_size = Vector2(560, 250)
+	victory_text.custom_minimum_size = Vector2(580, 300)
+	victory_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	victory_text.text = "Whole in body, clad in steel, and bearing the Magic Spear, Centurion Marcus Vance shatters Magistrate Severus's false writ and ascends from the 18th circle into the dawn."
 	box.add_child(victory_text)
 	_add_button(box, "VictoryMenuBtn", "Return to Main Menu", func() -> void:
@@ -362,6 +459,7 @@ func _add_button(parent: Control, btn_name: String, label: String, cb: Callable)
 	var btn := Button.new()
 	btn.name = btn_name
 	btn.text = label
+	btn.custom_minimum_size = Vector2(0.0, 40.0)
 	btn.pressed.connect(cb)
 	parent.add_child(btn)
 	return btn
@@ -442,9 +540,13 @@ func update_hud(
 		boss_bar.max_value = boss_max_hp
 		boss_bar.value = boss_hp
 		boss_bar.visible = true
+		if boss_box != null:
+			boss_box.visible = true
 	else:
 		boss_label.text = ""
 		boss_bar.visible = false
+		if boss_box != null:
+			boss_box.visible = false
 
 
 ## Bakes static maze walls once into a GPU ImageTexture so minimap redraws
@@ -483,6 +585,7 @@ func set_minimap_data(grid: Array, player_cell: Vector2i, boss_cell: Vector2i) -
 func show_banner(message: String, duration: float = 4.0) -> void:
 	if banner_label != null:
 		banner_label.text = message
+		banner_label.visible = message.strip_edges() != ""
 	banner_timer = maxf(0.1, duration)
 
 
@@ -508,53 +611,95 @@ func trigger_damage_flash(strength: float = 0.85) -> void:
 		haze_mat.set_shader_parameter("damage_flash", damage_flash_alpha)
 
 
+func _sync_modal_backdrop() -> void:
+	if modal_backdrop == null:
+		return
+	var any_visible := false
+	for panel in [pause_panel, settings_panel, codex_panel, shrine_panel, death_panel, victory_panel]:
+		if panel != null and panel.visible:
+			any_visible = true
+			break
+	modal_backdrop.visible = any_visible
+
+
 func hide_all_modals() -> void:
+	_return_to_pause = false
 	for panel in [pause_panel, settings_panel, codex_panel, shrine_panel, death_panel, victory_panel]:
 		if panel != null:
 			panel.visible = false
+	_sync_modal_backdrop()
 
 
 func toggle_pause(show_panel: bool) -> void:
 	hide_all_modals()
 	if pause_panel != null:
 		pause_panel.visible = show_panel
+	_sync_modal_backdrop()
 
 
 func toggle_settings(show_panel: bool) -> void:
-	if settings_panel != null:
-		settings_panel.visible = show_panel
+	if settings_panel == null:
+		return
+	if show_panel:
+		var from_pause := pause_panel != null and pause_panel.visible
+		hide_all_modals()
+		_return_to_pause = from_pause
+		settings_panel.visible = true
+	else:
+		settings_panel.visible = false
+		if _return_to_pause and pause_panel != null:
+			_return_to_pause = false
+			pause_panel.visible = true
+	_sync_modal_backdrop()
 
 
 func toggle_codex(show_panel: bool) -> void:
 	if codex_panel == null:
 		return
-	if show_panel and codex_text != null:
-		var lines: Array[String] = []
-		if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
-			var dossier: Array[String] = gm_ref.relics.identity_dossier()
-			if not dossier.is_empty():
-				lines.append("=== PAST-LIFE IDENTITY DOSSIER (%d/6 RELICS) ===" % dossier.size())
-				for entry in dossier:
-					lines.append("- %s" % entry)
-				lines.append("=== MEMORY & CLUE JOURNAL ===")
-		if gm_ref != null and not gm_ref.clues.is_empty():
-			for i in range(gm_ref.clues.size()):
-				lines.append("%d. %s" % [i + 1, gm_ref.clues[i]])
-		elif lines.is_empty():
-			lines.append("No memories recovered yet. Explore the maze and defeat its warden.")
-		codex_text.text = "\n\n".join(lines)
-	codex_panel.visible = show_panel
+	if show_panel:
+		var from_pause := pause_panel != null and pause_panel.visible
+		hide_all_modals()
+		_return_to_pause = from_pause
+		if codex_text != null:
+			var lines: Array[String] = []
+			if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
+				var dossier: Array[String] = gm_ref.relics.identity_dossier()
+				if not dossier.is_empty():
+					lines.append("=== PAST-LIFE IDENTITY DOSSIER (%d/6 RELICS) ===" % dossier.size())
+					for entry in dossier:
+						lines.append("- %s" % entry)
+					lines.append("=== MEMORY & CLUE JOURNAL ===")
+			if gm_ref != null and not gm_ref.clues.is_empty():
+				for i in range(gm_ref.clues.size()):
+					lines.append("%d. %s" % [i + 1, gm_ref.clues[i]])
+			elif lines.is_empty():
+				lines.append("No memories recovered yet. Explore the maze and defeat its warden.")
+			codex_text.text = "\n\n".join(lines)
+		codex_panel.visible = true
+	else:
+		codex_panel.visible = false
+		if _return_to_pause and pause_panel != null:
+			_return_to_pause = false
+			pause_panel.visible = true
+	_sync_modal_backdrop()
 
 
 func toggle_shrine(show_panel: bool) -> void:
-	if shrine_panel != null:
-		shrine_panel.visible = show_panel
+	if shrine_panel == null:
+		return
+	if show_panel:
+		hide_all_modals()
+		shrine_panel.visible = true
+	else:
+		shrine_panel.visible = false
+	_sync_modal_backdrop()
 
 
 func show_death_screen() -> void:
 	hide_all_modals()
 	if death_panel != null:
 		death_panel.visible = true
+	_sync_modal_backdrop()
 
 
 func show_victory_screen(summary: String = "") -> void:
@@ -576,6 +721,7 @@ func show_victory_screen(summary: String = "") -> void:
 		victory_text.text = body
 	if victory_panel != null:
 		victory_panel.visible = true
+	_sync_modal_backdrop()
 
 
 ## Applies audio and accessibility settings (colorblind palette + HUD text scale).
@@ -664,6 +810,7 @@ func _process(delta: float) -> void:
 		banner_timer -= delta
 		if banner_timer <= 0.0 and banner_label != null:
 			banner_label.text = ""
+			banner_label.visible = false
 	if dialogue_timer > 0.0:
 		dialogue_timer -= delta
 		if dialogue_timer <= 0.0 and dialogue_panel != null:
