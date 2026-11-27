@@ -1,8 +1,9 @@
 extends CharacterBody3D
 
 ## Doom-style first-person player controller with WASD + mouse/gamepad look,
-## leg-gated sprint/crouch/jump, first-person Camera3D + limb/weapon viewmodel,
-## hitscan/melee/projectile/Magic Spear combat, and Shield block/parry.
+## cursor capture lifecycle, leg-gated 3-tier movement/sprint/crouch/jump,
+## first-person Camera3D + articulated limb/kick/weapon/shield viewmodel,
+## wall-occluded hitscan/melee/pooled-projectile/Magic Spear combat, and Shield parry.
 
 const Movement := preload("res://scripts/gameplay/movement.gd")
 const WeaponArsenal := preload("res://scripts/gameplay/weapon_arsenal.gd")
@@ -27,17 +28,21 @@ const GAMEPAD_LOOK_SPEED: float = 2.4
 var gm_ref: Object = null
 var audio_ref: Object = null
 var arsenal: RefCounted = null
+var projectile_pool: RefCounted = null
 var camera: Camera3D = null
 var view_model: Node3D = null
 var left_arm_mesh: MeshInstance3D = null
 var right_arm_mesh: MeshInstance3D = null
+var kick_leg_mesh: MeshInstance3D = null
 var weapon_mesh: MeshInstance3D = null
 var shield_mesh: MeshInstance3D = null
 
 var pitch: float = 0.0
 var is_crouching: bool = false
+var mouse_captured: bool = false
 var step_timer: float = 0.0
 var attack_recoil: float = 0.0
+var kick_anim_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -55,6 +60,17 @@ func setup_controller(game_manager: Object, audio_manager: Object = null) -> voi
 	arsenal = WeaponArsenal.new(ammo_obj)
 	_ensure_body_nodes()
 	refresh_view_model()
+
+
+func attach_projectile_pool(pool: RefCounted) -> void:
+	projectile_pool = pool
+
+
+func set_mouse_captured(active: bool) -> void:
+	mouse_captured = active
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if active else Input.MOUSE_MODE_VISIBLE)
 
 
 func _ensure_body_nodes() -> void:
@@ -84,10 +100,13 @@ func _ensure_body_nodes() -> void:
 
 		left_arm_mesh = _make_limb_mesh("LeftArm", Vector3(-0.34, -0.30, -0.55), Vector3(0.14, 0.14, 0.55))
 		right_arm_mesh = _make_limb_mesh("RightArm", Vector3(0.34, -0.30, -0.55), Vector3(0.14, 0.14, 0.55))
+		kick_leg_mesh = _make_limb_mesh("KickLeg", Vector3(0.0, -0.62, -0.45), Vector3(0.18, 0.18, 0.72))
+		kick_leg_mesh.visible = false
 		weapon_mesh = _make_limb_mesh("WeaponMesh", Vector3(0.24, -0.22, -0.78), Vector3(0.10, 0.12, 0.65))
 		shield_mesh = _make_limb_mesh("ShieldMesh", Vector3(-0.42, -0.18, -0.58), Vector3(0.08, 0.44, 0.36))
 		view_model.add_child(left_arm_mesh)
 		view_model.add_child(right_arm_mesh)
+		view_model.add_child(kick_leg_mesh)
 		view_model.add_child(weapon_mesh)
 		view_model.add_child(shield_mesh)
 
@@ -95,9 +114,7 @@ func _ensure_body_nodes() -> void:
 func _make_limb_mesh(node_name: String, pos: Vector3, box_size: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
-	var box := BoxMesh.new()
-	box.size = box_size
-	mi.mesh = box
+	mi.mesh = HellMaterials.get_cached_box_mesh(box_size)
 	mi.position = pos
 	return mi
 
@@ -107,21 +124,42 @@ func refresh_view_model() -> void:
 		return
 	var ghost_mat := HellMaterials.create_emissive_material(Color(0.65, 0.85, 0.98), Color(0.45, 0.72, 0.95), 1.2, 0.48)
 	var real_mat := HellMaterials.create_emissive_material(Color(0.72, 0.44, 0.36), Color(0.25, 0.05, 0.02), 0.35, 1.0)
+	var armored_mat := HellMaterials.create_emissive_material(Color(0.58, 0.56, 0.60), Color(0.35, 0.08, 0.04), 0.45, 1.0)
+
 	var has_la: bool = gm_ref != null and gm_ref.has_part(gm_ref.BodyPart.ARM_LEFT)
 	var has_ra: bool = gm_ref != null and gm_ref.has_part(gm_ref.BodyPart.ARM_RIGHT)
-	left_arm_mesh.material_override = real_mat if has_la else ghost_mat
-	right_arm_mesh.material_override = real_mat if has_ra else ghost_mat
+	var has_leg: bool = gm_ref != null and (gm_ref.has_part(gm_ref.BodyPart.LEG_LEFT) or gm_ref.has_part(gm_ref.BodyPart.LEG_RIGHT))
+	var has_plate: bool = gm_ref != null and gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.BREASTPLATE)
+	var has_greaves: bool = gm_ref != null and gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.GREAVES)
+
+	left_arm_mesh.material_override = (armored_mat if has_plate else real_mat) if has_la else ghost_mat
+	right_arm_mesh.material_override = (armored_mat if has_plate else real_mat) if has_ra else ghost_mat
+	if kick_leg_mesh != null:
+		kick_leg_mesh.material_override = (armored_mat if has_greaves else real_mat) if has_leg else ghost_mat
 
 	var wid: String = arsenal.current_id if arsenal != null else "left_punch"
 	if weapon_mesh != null:
 		var show_weapon := wid not in ["left_punch", "right_punch", "kick"]
 		weapon_mesh.visible = show_weapon
-		if wid == "magic_spear":
-			weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(1.0, 0.85, 0.3), Color(1.0, 0.6, 0.1), 2.8)
-		elif wid == "gladius":
-			weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.82, 0.84, 0.88), Color(0.4, 0.1, 0.05), 0.6)
-		else:
-			weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.22, 0.20, 0.24), Color(0.95, 0.32, 0.05), 1.0)
+		match wid:
+			"magic_spear":
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.07, 0.07, 1.35))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(1.0, 0.85, 0.3), Color(1.0, 0.6, 0.1), 2.8)
+			"gladius":
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.05, 0.14, 0.92))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.84, 0.86, 0.90), Color(0.55, 0.08, 0.04), 0.7)
+			"shotgun":
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.16, 0.11, 0.78))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.24, 0.18, 0.16), Color(0.95, 0.32, 0.05), 0.9)
+			"rocket_launcher":
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.22, 0.22, 0.88))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.28, 0.14, 0.12), Color(1.0, 0.25, 0.02), 1.3)
+			"plasma_rifle":
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.14, 0.14, 0.82))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.18, 0.24, 0.34), Color(0.25, 0.78, 1.0), 1.8)
+			_:
+				weapon_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.10, 0.12, 0.65))
+				weapon_mesh.material_override = HellMaterials.create_emissive_material(Color(0.22, 0.20, 0.24), Color(0.95, 0.32, 0.05), 1.0)
 
 	if shield_mesh != null:
 		var has_shield: bool = gm_ref != null and gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.SHIELD)
@@ -182,6 +220,16 @@ func select_weapon_by_id(weapon_id: String) -> bool:
 	return false
 
 
+func select_weapon_slot(slot_number: int) -> bool:
+	if arsenal == null:
+		return false
+	if arsenal.select_weapon_slot(slot_number, gm_ref):
+		refresh_view_model()
+		weapon_changed.emit(arsenal.current_id)
+		return true
+	return false
+
+
 func cycle_active_weapon(step: int) -> String:
 	if arsenal == null:
 		return ""
@@ -195,6 +243,33 @@ func reload_active_weapon() -> int:
 	if arsenal == null:
 		return 0
 	return arsenal.reload_current()
+
+
+## Verifies unobstructed line of sight between two 3D points against maze walls
+## (via grid predicate and/or 3D PhysicsDirectSpaceState3D raycast).
+func has_line_of_sight(from_pos: Vector3, to_pos: Vector3, is_wall_fn: Callable = Callable()) -> bool:
+	var delta := to_pos - from_pos
+	var dist := delta.length()
+	if dist <= 0.15:
+		return true
+	if is_wall_fn.is_valid():
+		var steps := maxi(2, int(ceil(dist / 0.5)))
+		var inv_steps := 1.0 / float(steps)
+		for i in range(1, steps):
+			var sample := from_pos + delta * (float(i) * inv_steps)
+			if bool(is_wall_fn.call(sample)):
+				return false
+	if is_inside_tree() and get_world_3d() != null:
+		var space := get_world_3d().direct_space_state
+		if space != null:
+			var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+			query.exclude = [get_rid()]
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var collider: Variant = hit.get("collider")
+				if collider is StaticBody3D:
+					return false
+	return true
 
 
 func apply_incoming_damage(amount: float) -> Dictionary:
@@ -218,15 +293,16 @@ func apply_incoming_damage(amount: float) -> Dictionary:
 	var info := {"taken": remaining, "parried": false, "reflected": 0.0, "alive": alive}
 	damaged.emit(info)
 	if not alive:
+		set_mouse_captured(false)
 		if gm_ref.game_state != null and gm_ref.game_state.is_playing():
 			gm_ref.game_state.transition(GameState.State.DEAD)
 		died.emit()
 	return info
 
 
-## Executes an attack with the current weapon (or kick) against candidate actors.
-## Handles melee reach, hitscan line-of-fire, and projectile / Magic Spear hits.
-func perform_attack(targets: Array, force_weapon_id: String = "") -> Dictionary:
+## Executes an attack with the current weapon (or kick) against candidate actors,
+## enforcing wall line-of-sight occlusion and squared-distance culling.
+func perform_attack(targets: Array, force_weapon_id: String = "", is_wall_fn: Callable = Callable()) -> Dictionary:
 	if arsenal == null:
 		return {"fired": false, "hits": 0, "weapon_id": ""}
 	var prev_id: String = arsenal.current_id
@@ -240,6 +316,8 @@ func perform_attack(targets: Array, force_weapon_id: String = "") -> Dictionary:
 
 	attack_recoil = 0.14
 	var wid := str(shot["weapon_id"])
+	if wid == "kick":
+		kick_anim_timer = 0.25
 	_play_attack_sfx(wid)
 
 	var origin := camera.global_position if (camera != null and is_inside_tree()) else global_position + Vector3(0.0, 1.5, 0.0)
@@ -248,12 +326,14 @@ func perform_attack(targets: Array, force_weapon_id: String = "") -> Dictionary:
 		forward = -camera.global_transform.basis.z.normalized()
 
 	var max_range := float(shot["range"])
+	var max_range_sq := max_range * max_range
 	var total_dmg := float(shot["damage"]) * float(shot["pellets"])
 	var splash := float(shot["splash"])
 	var hit_actors: Array = []
 
 	var best_target: Node3D = null
-	var best_dist := max_range + 1.0
+	var best_dist_sq := max_range_sq + 1.0
+	var min_dot := 0.55 if int(shot["kind"]) == Weapon.Kind.MELEE else 0.84
 	for t in targets:
 		if t == null or not is_instance_valid(t) or not (t is Node3D):
 			continue
@@ -261,27 +341,30 @@ func perform_attack(targets: Array, force_weapon_id: String = "") -> Dictionary:
 			continue
 		var target_pos: Vector3 = (t as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
 		var to_target := target_pos - origin
-		var dist := to_target.length()
-		if dist > max_range:
+		var dist_sq := to_target.length_squared()
+		if dist_sq > max_range_sq or dist_sq >= best_dist_sq:
 			continue
-		var aim_dot := forward.dot(to_target.normalized()) if dist > 0.001 else 1.0
-		var min_dot := 0.55 if int(shot["kind"]) == Weapon.Kind.MELEE else 0.84
-		if aim_dot >= min_dot and dist < best_dist:
-			best_dist = dist
+		var aim_dot := forward.dot(to_target.normalized()) if dist_sq > 0.0001 else 1.0
+		if aim_dot >= min_dot and has_line_of_sight(origin, target_pos, is_wall_fn):
+			best_dist_sq = dist_sq
 			best_target = t as Node3D
 
 	if int(shot["kind"]) == Weapon.Kind.PROJECTILE:
-		var proj := Projectile.new()
 		var tint := Color(1.0, 0.85, 0.25) if wid == "magic_spear" else (Color(0.25, 0.78, 1.0) if wid == "plasma_rifle" else Color(1.0, 0.35, 0.05))
-		proj.configure(forward, 26.0, total_dmg, splash, true, tint, wid == "magic_spear")
-		if best_target != null:
-			hit_actors = proj.resolve_impact(best_target.global_position, targets, gm_ref)
-			proj.free()
-		elif get_parent() != null and is_inside_tree():
-			get_parent().add_child(proj)
-			proj.global_position = origin + forward * 0.8
+		var is_piercing := wid == "magic_spear"
+		if projectile_pool != null and best_target == null:
+			projectile_pool.acquire(origin + forward * 0.8, forward, 26.0, total_dmg, splash, true, tint, is_piercing)
 		else:
-			proj.free()
+			var proj := Projectile.new()
+			proj.configure(forward, 26.0, total_dmg, splash, true, tint, is_piercing)
+			if best_target != null:
+				hit_actors = proj.resolve_impact(best_target.global_position, targets, gm_ref)
+				proj.free()
+			elif get_parent() != null and is_inside_tree():
+				get_parent().add_child(proj)
+				proj.global_position = origin + forward * 0.8
+			else:
+				proj.free()
 	elif best_target != null and best_target.has_method("receive_damage"):
 		best_target.receive_damage(total_dmg, gm_ref)
 		hit_actors.append(best_target)
@@ -297,6 +380,13 @@ func perform_attack(targets: Array, force_weapon_id: String = "") -> Dictionary:
 	}
 	attacked.emit(out)
 	return out
+
+
+func perform_left_hand_attack(targets: Array, is_wall_fn: Callable = Callable()) -> Dictionary:
+	if arsenal == null:
+		return {"fired": false, "hits": 0, "weapon_id": ""}
+	var chosen := "pistol" if (arsenal.is_unlocked("pistol", gm_ref) and arsenal.weapons["pistol"].can_fire()) else "left_punch"
+	return perform_attack(targets, chosen, is_wall_fn)
 
 
 func _play_attack_sfx(wid: String) -> void:
@@ -325,7 +415,9 @@ func _play_sfx(sfx_name: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if gm_ref != null and gm_ref.game_state != null and not gm_ref.game_state.is_playing():
 		return
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and not mouse_captured:
+		set_mouse_captured(true)
+	if event is InputEventMouseMotion and (mouse_captured or Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED):
 		var mm := event as InputEventMouseMotion
 		apply_look(-mm.relative.x * MOUSE_SENSITIVITY, -mm.relative.y * MOUSE_SENSITIVITY)
 
@@ -339,6 +431,11 @@ func _physics_process(delta: float) -> void:
 		attack_recoil = maxf(0.0, attack_recoil - delta * 1.4)
 		if view_model != null:
 			view_model.position.z = attack_recoil
+	if kick_anim_timer > 0.0:
+		kick_anim_timer = maxf(0.0, kick_anim_timer - delta)
+		if kick_leg_mesh != null:
+			kick_leg_mesh.visible = kick_anim_timer > 0.0
+			kick_leg_mesh.position.z = -0.45 - sin((kick_anim_timer / 0.25) * PI) * 0.45
 
 	if gm_ref != null and gm_ref.game_state != null and not gm_ref.game_state.is_playing():
 		return
@@ -372,5 +469,9 @@ func _physics_process(delta: float) -> void:
 		cycle_active_weapon(1)
 	elif Input.is_action_just_pressed("weapon_prev"):
 		cycle_active_weapon(-1)
+	for slot in range(1, 10):
+		var act := "weapon_%d" % slot
+		if InputMap.has_action(act) and Input.is_action_just_pressed(act):
+			select_weapon_slot(slot)
 	if Input.is_action_just_pressed("interact"):
 		interact_requested.emit()

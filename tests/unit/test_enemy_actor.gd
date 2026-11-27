@@ -4,15 +4,22 @@ const EnemyActor := preload("res://scripts/world/enemy_actor.gd")
 const PlayerController := preload("res://scripts/world/player_controller.gd")
 const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
 const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
+const MazeGenerator := preload("res://scripts/gameplay/maze_generator.gd")
 const Enemy := preload("res://scripts/gameplay/enemy.gd")
 
 
-func test_all_enemy_archetypes_setup_ai_and_drop_coins() -> void:
+func test_all_enemy_archetypes_setup_ai_corridor_pathing_and_drop_coins() -> void:
 	var gm := GameManagerScript.new()
 	add_child_autofree(gm)
 	var player := PlayerController.new()
 	add_child_autofree(player)
 	player.setup_controller(gm)
+	var maze := MazeGenerator.generate(1, 1)
+
+	# Verify corridor BFS step never steps into a wall.
+	var next_cell := EnemyActor.compute_next_corridor_step(maze, maze["spawn"], maze["boss_cell"])
+	assert_ne(MazeGenerator.cell_at(maze, next_cell.x, next_cell.y), MazeGenerator.CELL_WALL)
+	assert_eq(EnemyActor.compute_next_corridor_step({}, Vector2i(1, 1), Vector2i(2, 2)), Vector2i(1, 1))
 
 	for t in Enemy.available_types():
 		var actor := EnemyActor.new()
@@ -21,7 +28,8 @@ func test_all_enemy_archetypes_setup_ai_and_drop_coins() -> void:
 		assert_true(actor.is_alive())
 		assert_gt(actor.max_health_value(), 0.0)
 		assert_ne(actor.display_label(), "")
-		actor.step_actor(Vector3(0, 0, 1.5), 0.1, player)
+		actor.step_actor(Vector3(0, 0, 1.5), 0.1, player, maze, 4.0, true)
+		actor._apply_planar_move(Vector3(1.0, 0.0, 0.0), 0.05)
 		var before_coins := gm.coin_count()
 		var res := actor.receive_damage(500.0, gm)
 		assert_false(bool(res["alive"]))
@@ -39,13 +47,11 @@ func test_boss_actor_phases_and_reward_claiming() -> void:
 	assert_true(boss.is_alive())
 	assert_eq(boss.current_health(), boss.max_health_value())
 	boss.step_actor(Vector3(0, 0, 2.0), 0.2, null)
-	# Half damage enters Phase 2; remaining defeats boss and claims Left Leg.
 	boss.receive_damage(boss.max_health_value() * 0.6, gm)
 	assert_true(boss.is_alive())
 	var defeat := boss.receive_damage(boss.max_health_value(), gm)
 	assert_false(bool(defeat["alive"]))
 	assert_true(gm.has_part(gm.BodyPart.LEG_LEFT))
-	# Internal helper checks.
 	boss._ensure_collider(0.5, 1.8)
 	boss._build_visual_for_type("ghost", false)
 	boss._hide_on_death()

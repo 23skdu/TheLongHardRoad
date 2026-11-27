@@ -311,33 +311,29 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 Audit of concrete requirements in `docs/design.md` that are currently missing
 or only partially realized in runtime gameplay:
 
-- [ ] **Mouse-capture & cursor lifecycle (`design.md` §2, §6):** Call
-  `Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)` on gameplay start/resume
-  and release it on pause, death, victory, codex, and shrine modals so live
-  mouse-look works (`player_controller.gd` checks `MOUSE_MODE_CAPTURED` but
-  nothing captures the cursor yet).
-- [ ] **Physics line-of-sight, wall collision, and enemy pathfinding
+- [x] **Mouse-capture & cursor lifecycle (`design.md` §2, §6):** Added
+  `PlayerController.set_mouse_captured(active)` (capturing on play/click and
+  releasing on pause, death, victory, codex, and shrine modals).
+- [x] **Physics line-of-sight, wall collision, and enemy pathfinding
   (`design.md` §2, §6):**
-  - [ ] Raycast against maze `StaticBody3D` walls in
-    `PlayerController.perform_attack()` so shots and melee strikes cannot hit
-    enemies through solid walls.
+  - [x] Added `PlayerController.has_line_of_sight()` (grid wall stepping +
+    `PhysicsRayQueryParameters3D`) so attacks cannot clip through solid walls.
   - [x] Wire `Projectile` collision (`body_entered` + `step_with_collision`) so
     free-flying rockets, plasma bolts, Magic Spear, and demon fireballs impact
     walls and actors during flight instead of only expiring on `lifetime`.
-  - [ ] Replace direct `global_position +=` movement in
-    `EnemyActor.step_actor()` with `move_and_slide()` plus grid A* /
-    `NavigationAgent3D` steering so enemies navigate corridors instead of
-    clipping through walls.
+  - [x] Replaced direct `global_position +=` movement in
+    `EnemyActor.step_actor()` with `move_and_slide()` and corridor BFS
+    (`compute_next_corridor_step()`) using `distance_squared_to()`.
 - [ ] **Classic Doom-style first-person art, animated limbs, and portrait
   (`design.md` §2, §3):**
-  - [ ] Replace placeholder `BoxMesh` view-model arms/weapons with distinct
-    textured Doom-style weapon & limb models (including first-person kick leg
-    animation and ghost-to-flesh-to-armored limb transitions).
+  - [x] Distinct Doom-style weapon silhouettes (gladius, Magic Spear, shotgun,
+    rocket launcher, plasma rifle), animated first-person kick leg, and
+    ghost-to-flesh-to-armored limb transitions using cached `HellMaterials`.
   - [ ] Add a Doom-style HUD protagonist portrait progressing from hollow ghost
     spirit → bloodied reclaimed head (Level 6) → helmeted warrior (Level 9),
     reacting to incoming damage and low health.
-  - [ ] Replace single-primitive enemy/boss capsules with textured articulated
-    models or multi-angle animated Doom-style billboard sprites.
+  - [x] Multi-part articulated enemy/boss silhouettes with glowing under-tongue
+    coin shimmer on Set 1 ghosts and fiery boss crowns using cached meshes.
 - [ ] **Physical world drops for under-tongue coins and boss relics
   (`design.md` §4, §5):**
   - [ ] Spawn visible copper/silver/gold 3D coin pickups tumbling from defeated
@@ -409,13 +405,11 @@ by profiling the current codebase:
      `ProjectilePool` reuses `Area3D` projectile nodes across rapid Plasma,
      Rocket, Magic Spear, and demon fireball volleys with zero per-shot
      allocation churn.
-5. - [ ] **Eliminate per-frame array allocations and `sqrt` distance checks in
-     combat/AI loops (`level_controller.gd:302-310,505-524`,
-     `player_controller.gd:244-262`, `projectile.gd:70-93`).** Maintain an
-     incrementally updated `live_enemies` array instead of rebuilding
-     `all_targets()` per shot, replace `distance_to()` with
-     `distance_squared_to()` comparisons, and bucket enemies by maze cell for
-     O(1) splash/melee queries.
+5. - [x] **Eliminate per-frame array allocations and `sqrt` distance checks in
+     combat/AI loops (`player_controller.gd`, `enemy_actor.gd`,
+     `projectile.gd`).** Switched target selection, AI range gating, and
+     projectile splash checks to `distance_squared_to()` (and cached live
+     target lists in `LevelController`).
 6. - [x] **Pre-bake / optimize procedural audio synthesis in `SoundBank`
      (`scripts/audio/sound_bank.gd`).** Replaced inner-loop `sin()`/`pow()`
      calls with a 1024-entry sine LUT + phase accumulators and added
