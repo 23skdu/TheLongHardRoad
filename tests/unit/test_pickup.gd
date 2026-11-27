@@ -1,23 +1,49 @@
 extends GutTest
 
+const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const Ammo := preload("res://scripts/gameplay/ammo.gd")
+const Pickup := preload("res://scripts/gameplay/pickup.gd")
+
+
 func test_coin_pickup() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(0, gm.Coin.GOLD)
+	var pickup = Pickup.new(Pickup.Type.COIN, gm.Coin.GOLD)
 	pickup.apply_to(gm)
 	assert_eq(gm.coin_count(), 25)
 	gm.free()
 
+
 func test_body_part_pickup() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(1, gm.BodyPart.LEG_LEFT)
+	var pickup = Pickup.new(Pickup.Type.BODY_PART, gm.BodyPart.LEG_LEFT)
 	pickup.apply_to(gm)
 	assert_true(gm.has_part(gm.BodyPart.LEG_LEFT))
 	gm.free()
 
 
+func test_equipment_and_magic_spear_pickups() -> void:
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	var gladius = Pickup.new(Pickup.Type.EQUIPMENT, {"slot": Equipment.Slot.WEAPON, "item": "short_gladius_sword"})
+	var spear = Pickup.new(Pickup.Type.EQUIPMENT, "magic_spear")
+	gladius.apply_to(gm)
+	spear.apply_to(gm)
+	assert_eq(gm.equipment.item_in(Equipment.Slot.WEAPON), "short_gladius_sword")
+	assert_true(gm.has_magic_spear)
+	gm.free()
+
+
+func test_ammo_pickup() -> void:
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	var before: int = gm.ammo.get_count(Ammo.Type.SHELLS)
+	var shells = Pickup.new(Pickup.Type.AMMO, {"type": Ammo.Type.SHELLS, "amount": 8})
+	shells.apply_to(gm)
+	assert_eq(gm.ammo.get_count(Ammo.Type.SHELLS), before + 8)
+	gm.free()
+
+
 func test_coin_pickup_without_value_is_safe() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(0)
+	var pickup = Pickup.new(Pickup.Type.COIN)
 	pickup.apply_to(gm)
 	assert_eq(gm.coin_count(), 0)
 	gm.free()
@@ -25,32 +51,23 @@ func test_coin_pickup_without_value_is_safe() -> void:
 
 func test_body_part_pickup_without_value_is_safe() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(1)
+	var pickup = Pickup.new(Pickup.Type.BODY_PART)
 	pickup.apply_to(gm)
 	assert_eq(gm.reclaimed_parts.size(), 0)
 	gm.free()
 
 
-func test_pickup_with_non_int_value_is_ignored() -> void:
+func test_pickup_with_malformed_values_is_ignored() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(0, "not-a-coin")
-	pickup.apply_to(gm)
+	Pickup.new(Pickup.Type.COIN, "not-a-coin").apply_to(gm)
+	Pickup.new(Pickup.Type.EQUIPMENT, "unknown_string").apply_to(gm)
+	Pickup.new(Pickup.Type.AMMO, {"type": "bad", "amount": -5}).apply_to(gm)
 	assert_eq(gm.coin_count(), 0)
-	gm.free()
-
-
-func test_equipment_and_ammo_pickups_are_no_ops() -> void:
-	var gm = load("res://scripts/autoload/game_manager.gd").new()
-	var equip = load("res://scripts/gameplay/pickup.gd").new(2, "gladius")
-	var ammo = load("res://scripts/gameplay/pickup.gd").new(3, 10)
-	equip.apply_to(gm)
-	ammo.apply_to(gm)
-	assert_eq(gm.coin_count(), 0)
-	assert_eq(gm.reclaimed_parts.size(), 0)
+	assert_false(gm.has_magic_spear)
 	gm.free()
 
 
 func test_apply_to_null_target_is_safe() -> void:
-	var pickup = load("res://scripts/gameplay/pickup.gd").new(0, 5)
+	var pickup = Pickup.new(Pickup.Type.COIN, 5)
 	pickup.apply_to(null)
 	assert_eq(pickup.value, 5)

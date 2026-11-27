@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Generic pickup.
+## Generic pickup covering coins, reclaimed body parts, Set 2 equipment
+## (including the capstone Magic Spear), and ammunition.
 
 enum Type {
 	COIN,
@@ -28,7 +29,20 @@ func apply_to(gm: Object) -> void:
 		Type.BODY_PART:
 			if value is int and gm.has_method("reclaim_part"):
 				gm.reclaim_part(int(value))
-		Type.EQUIPMENT, Type.AMMO:
-			# Applied by the equipment and ammo pickup flows once they are
-			# wired to the GameManager (see roadmap M3/M6). No-op for now.
-			pass
+		Type.EQUIPMENT:
+			if value is Dictionary:
+				var slot_val: Variant = value.get("slot")
+				var item_val: Variant = value.get("item")
+				if slot_val is int and item_val is String and str(item_val).strip_edges() != "":
+					if gm.has_method("reclaim_equipment"):
+						gm.reclaim_equipment(int(slot_val), str(item_val))
+			elif value is String and str(value) == "magic_spear":
+				if gm.has_method("grant_magic_spear"):
+					gm.grant_magic_spear()
+		Type.AMMO:
+			if value is Dictionary:
+				var ammo_type: Variant = value.get("type")
+				var amount: Variant = value.get("amount")
+				if ammo_type is int and amount is int and int(amount) > 0:
+					if gm.has_method("add_ammo"):
+						gm.add_ammo(int(ammo_type), int(amount))
