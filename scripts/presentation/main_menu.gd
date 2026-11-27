@@ -6,12 +6,14 @@ extends Control
 
 const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
+const BuildInfo := preload("res://scripts/gameplay/build_info.gd")
 
 @onready var start_button: Button = $StartButton
 
 var continue_button: Button = null
 var settings_button: Button = null
 var settings_panel: PanelContainer = null
+var version_label: Label = null
 var music_slider: HSlider = null
 var sfx_slider: HSlider = null
 var colorblind_check: CheckButton = null
@@ -20,6 +22,7 @@ var colorblind_check: CheckButton = null
 func _ready() -> void:
 	start_button.pressed.connect(_on_start_pressed)
 	_build_extra_controls()
+	_refresh_version_label()
 	_refresh_continue_state()
 
 
@@ -100,6 +103,21 @@ func _build_extra_controls() -> void:
 	close_btn.text = "Close"
 	close_btn.pressed.connect(_on_settings_pressed)
 	box.add_child(close_btn)
+
+
+func _refresh_version_label() -> void:
+	version_label = get_node_or_null("VersionLabel") as Label
+	if version_label == null:
+		version_label = Label.new()
+		version_label.name = "VersionLabel"
+		version_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		version_label.offset_left = -360.0
+		version_label.offset_top = -44.0
+		version_label.offset_right = -20.0
+		version_label.offset_bottom = -12.0
+		version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		add_child(version_label)
+	version_label.text = BuildInfo.formatted_label()
 
 
 func _refresh_continue_state() -> void:

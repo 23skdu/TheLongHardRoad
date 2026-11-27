@@ -28,6 +28,11 @@ func test_main_menu_scene_loads_with_skull_emblem_and_controls() -> void:
 	assert_eq(btn.text, "Descend")
 	assert_true(btn.pressed.is_connected(menu._on_start_pressed))
 	assert_not_null(menu.get_node_or_null("SkullEmblem"))
+	var ver_lbl = menu.get_node_or_null("VersionLabel")
+	assert_not_null(ver_lbl)
+	assert_true(str(ver_lbl.text).begins_with("v"))
+	assert_true(str(ver_lbl.text).contains("("))
+	assert_false(str(ver_lbl.text).contains("(dev)"))
 
 
 func test_level_1_scene_loads_with_maze_player_ghosts_and_boss() -> void:

@@ -23,9 +23,14 @@ func test_start_button_and_extra_controls_are_wired() -> void:
 	assert_not_null(menu.get_node_or_null("SkullEmblem"))
 	assert_not_null(menu.continue_button)
 	assert_not_null(menu.settings_panel)
+	assert_not_null(menu.version_label)
+	assert_true(menu.version_label.text.begins_with("v"))
+	assert_true(menu.version_label.text.contains("("))
+	assert_true(menu.version_label.text.ends_with(")"))
 
 	# Exercise settings toggle and sliders without changing active scene.
 	menu._build_extra_controls()
+	menu._refresh_version_label()
 	menu._refresh_continue_state()
 	assert_false(menu.settings_panel.visible)
 	menu._on_settings_pressed()
