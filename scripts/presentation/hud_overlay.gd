@@ -28,6 +28,7 @@ var status_label: Label = null
 var weapon_label: Label = null
 var parts_label: Label = null
 var equipment_label: Label = null
+var relics_label: Label = null
 var coin_label: Label = null
 var level_label: Label = null
 var portrait_panel: PanelContainer = null
@@ -121,7 +122,8 @@ func build_ui() -> void:
 	coin_label = _make_label("CoinLabel", "Coins: 0 (C:0 S:0 G:0)")
 	parts_label = _make_label("PartsLabel", "Body: 0/6")
 	equipment_label = _make_label("EquipLabel", "Gear: None")
-	for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label]:
+	relics_label = _make_label("RelicsLabel", "Past-Life Relics: 0/6")
+	for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, relics_label]:
 		top_left.add_child(lbl)
 
 	# Doom-style protagonist portrait status box at bottom-center.
@@ -432,6 +434,8 @@ func update_hud(
 		if gm_ref.has_magic_spear:
 			gear.append("magic_spear")
 		equipment_label.text = "Gear: " + (", ".join(gear) if not gear.is_empty() else "Ghost Form")
+		if relics_label != null and "relics" in gm_ref and gm_ref.relics != null:
+			relics_label.text = "Past-Life Relics: %d/6" % int(gm_ref.relics.count())
 		refresh_portrait()
 	if boss_max_hp > 0.0 and boss_hp > 0.0:
 		boss_label.text = boss_name
@@ -526,10 +530,17 @@ func toggle_codex(show_panel: bool) -> void:
 		return
 	if show_panel and codex_text != null:
 		var lines: Array[String] = []
+		if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
+			var dossier: Array[String] = gm_ref.relics.identity_dossier()
+			if not dossier.is_empty():
+				lines.append("=== PAST-LIFE IDENTITY DOSSIER (%d/6 RELICS) ===" % dossier.size())
+				for entry in dossier:
+					lines.append("- %s" % entry)
+				lines.append("=== MEMORY & CLUE JOURNAL ===")
 		if gm_ref != null and not gm_ref.clues.is_empty():
 			for i in range(gm_ref.clues.size()):
 				lines.append("%d. %s" % [i + 1, gm_ref.clues[i]])
-		else:
+		elif lines.is_empty():
 			lines.append("No memories recovered yet. Explore the maze and defeat its warden.")
 		codex_text.text = "\n\n".join(lines)
 	codex_panel.visible = show_panel
@@ -551,8 +562,18 @@ func show_victory_screen(summary: String = "") -> void:
 	victory_ascent_progress = 0.0
 	if victory_progress_bar != null:
 		victory_progress_bar.value = 0.0
-	if victory_text != null and summary.strip_edges() != "":
-		victory_text.text = summary
+	if victory_text != null:
+		var body := summary.strip_edges()
+		if body == "":
+			body = victory_text.text
+		if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
+			var dossier: Array[String] = gm_ref.relics.identity_dossier()
+			if not dossier.is_empty():
+				body += "\n\n=== PAST-LIFE RELICS RECOVERED (%d/6) ===\n%s" % [
+					dossier.size(),
+					"\n".join(dossier),
+				]
+		victory_text.text = body
 	if victory_panel != null:
 		victory_panel.visible = true
 
@@ -573,7 +594,7 @@ func apply_settings(settings: Dictionary) -> void:
 	if ts is int or ts is float:
 		text_scale_factor = clampf(float(ts), 0.85, 1.5)
 		var font_px := int(round(18.0 * text_scale_factor))
-		for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, boss_label, banner_label, portrait_label, dialogue_label, vision_label]:
+		for lbl in [level_label, status_label, weapon_label, coin_label, parts_label, equipment_label, relics_label, boss_label, banner_label, portrait_label, dialogue_label, vision_label]:
 			if lbl != null:
 				lbl.add_theme_font_size_override("font_size", font_px)
 		if text_scale_slider != null and not is_equal_approx(text_scale_slider.value, text_scale_factor):

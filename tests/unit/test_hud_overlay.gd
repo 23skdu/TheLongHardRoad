@@ -5,6 +5,7 @@ const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
 const AudioManagerScript := preload("res://scripts/autoload/audio_manager.gd")
 const MazeGenerator := preload("res://scripts/gameplay/maze_generator.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 var gm: Node
 var audio: Node
@@ -96,3 +97,23 @@ func test_modals_accessibility_and_settings_sliders() -> void:
 	hud._build_shrine_panel()
 	hud._build_death_panel()
 	hud._build_victory_panel()
+
+
+func test_past_life_relics_hud_codex_dossier_and_victory_reveal() -> void:
+	hud.update_hud(3, 1, "Weapon: Magic Spear")
+	assert_true(hud.relics_label.text.contains("0/6"))
+	for rid in PastLifeRelics.RELIC_ORDER:
+		gm.reclaim_relic(rid)
+	hud.update_hud(3, 6, "Weapon: Magic Spear")
+	assert_true(hud.relics_label.text.contains("6/6"))
+
+	hud.toggle_codex(true)
+	assert_true(hud.codex_text.text.contains("PAST-LIFE IDENTITY DOSSIER (6/6 RELICS)"))
+	assert_true(hud.codex_text.text.contains("Tarnished Signet Ring"))
+	assert_true(hud.codex_text.text.contains("Broken Shackles"))
+
+	hud.show_victory_screen("Centurion Marcus Vance ascends into the dawn.")
+	assert_true(hud.victory_panel.visible)
+	assert_true(hud.victory_text.text.contains("PAST-LIFE RELICS RECOVERED (6/6)"))
+	assert_true(hud.victory_text.text.contains("Silver Acquittal Seal"))
+	assert_true(hud.victory_text.text.contains("Broken Shackles"))

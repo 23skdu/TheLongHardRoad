@@ -193,7 +193,7 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
     `game_manager.gd`, `weapon_arsenal.gd`).
   - [x] Wire Set 3 world relic drops, lava fire resistance, medallion armor
     restore, and locket melee life-leech in `LevelController`.
-  - [ ] Display Past-Life Relics counter on HUD, Past-Life Identity Dossier in
+  - [x] Display Past-Life Relics counter on HUD, Past-Life Identity Dossier in
     Lore Codex, and full 6-relic reveal on the Level 18 Victory screen
     (`hud_overlay.gd`).
   - [ ] Add end-to-end Set 3 integration & regression tests verifying all 6
