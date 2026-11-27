@@ -21,6 +21,7 @@ var boss_model: RefCounted = null
 var archetype_id: String = "ghost"
 var body_mesh: MeshInstance3D = null
 var accent_mesh: MeshInstance3D = null
+var ghost_rig: Node3D = null
 var rng := RandomNumberGenerator.new()
 var attack_cooldown_timer: float = 0.0
 var patrol_angle: float = 0.0
@@ -129,7 +130,7 @@ static func compute_next_corridor_step(maze: Dictionary, from_cell: Vector2i, to
 	var head: int = 0
 	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var found := false
-	while head < queue.size() and head < 256:
+	while head < queue.size() and head < 640:
 		var cur: Vector2i = queue[head]
 		head += 1
 		if cur == to_cell:
@@ -163,6 +164,8 @@ func step_actor(
 	var dist_sq := flat_delta.length_squared()
 	var dist := sqrt(dist_sq)
 	var move_dir := flat_delta / dist if dist > 0.01 else Vector3.ZERO
+	if dist > 0.05:
+		rotation.y = atan2(flat_delta.x, flat_delta.z)
 
 	if not maze.is_empty() and dist_sq > 9.0:
 		var my_cell := Vector2i(int(floor(global_position.x / cell_size)), int(floor(global_position.z / cell_size)))
@@ -233,12 +236,31 @@ func _ensure_collider(radius: float, height: float) -> void:
 
 
 func _build_visual_for_type(kind: String, boss_scale: bool) -> void:
+	if ghost_rig != null and is_instance_valid(ghost_rig):
+		remove_child(ghost_rig)
+		ghost_rig.free()
+		ghost_rig = null
+		body_mesh = null
+		accent_mesh = null
 	if body_mesh != null and is_instance_valid(body_mesh):
 		remove_child(body_mesh)
 		body_mesh.free()
+		body_mesh = null
 	if accent_mesh != null and is_instance_valid(accent_mesh):
 		remove_child(accent_mesh)
 		accent_mesh.free()
+		accent_mesh = null
+
+	if kind == "ghost":
+		var coin_tint := Color(0.85, 0.52, 0.25)  # copper under tongue
+		if enemy_model != null and enemy_model.ghost_profile != null:
+			if enemy_model.ghost_profile.coin_value >= 25:
+				coin_tint = Color(1.0, 0.85, 0.2)
+			elif enemy_model.ghost_profile.coin_value >= 5:
+				coin_tint = Color(0.85, 0.90, 0.98)
+		_build_humanoid_ghost_visual(coin_tint)
+		return
+
 	body_mesh = MeshInstance3D.new()
 	body_mesh.name = "Visual"
 	accent_mesh = MeshInstance3D.new()
@@ -251,19 +273,6 @@ func _build_visual_for_type(kind: String, boss_scale: bool) -> void:
 	var accent_y := 1.75 if not boss_scale else 2.75
 
 	match kind:
-		"ghost":
-			mesh = HellMaterials.get_cached_capsule_mesh(0.4, 1.6)
-			var coin_tint := Color(0.85, 0.52, 0.25)  # copper under tongue
-			if enemy_model != null and enemy_model.ghost_profile != null:
-				if enemy_model.ghost_profile.coin_value >= 25:
-					coin_tint = Color(1.0, 0.85, 0.2)
-				elif enemy_model.ghost_profile.coin_value >= 5:
-					coin_tint = Color(0.85, 0.90, 0.98)
-			mat = HellMaterials.create_emissive_material(Color(0.7, 0.85, 0.95), Color(0.65, 0.82, 0.98), 1.2, 0.52)
-			# Visible glowing coin shimmer beneath the ghost's jaw/tongue.
-			accent_m = HellMaterials.get_cached_cylinder_mesh(0.12, 0.12, 0.05)
-			accent_mat = HellMaterials.create_emissive_material(coin_tint, coin_tint, 3.0)
-			accent_y = 1.48
 		"flame_imp":
 			mesh = HellMaterials.get_cached_capsule_mesh(0.38, 1.45)
 			mat = HellMaterials.create_emissive_material(Color(0.65, 0.14, 0.05), Color(1.0, 0.35, 0.05), 1.6)
@@ -301,6 +310,69 @@ func _build_visual_for_type(kind: String, boss_scale: bool) -> void:
 	accent_mesh.material_override = accent_mat
 	accent_mesh.position = Vector3(0.0, accent_y, 0.0)
 	add_child(accent_mesh)
+
+
+func _add_ghost_part(
+	parent: Node3D,
+	part_name: String,
+	mesh_res: Mesh,
+	mat: Material,
+	pos: Vector3,
+	rot: Vector3 = Vector3.ZERO,
+	scl: Vector3 = Vector3.ONE
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = mesh_res
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = scl
+	parent.add_child(mi)
+	return mi
+
+
+func _build_humanoid_ghost_visual(coin_tint: Color) -> void:
+	if ghost_rig != null and is_instance_valid(ghost_rig):
+		remove_child(ghost_rig)
+		ghost_rig.free()
+	ghost_rig = Node3D.new()
+	ghost_rig.name = "HumanoidGhostRig"
+	add_child(ghost_rig)
+
+	var body_mat := HellMaterials.create_emissive_material(Color(0.74, 0.88, 0.96), Color(0.38, 0.64, 0.88), 0.85, 0.62)
+	var head_mat := HellMaterials.create_emissive_material(Color(0.84, 0.94, 1.0), Color(0.50, 0.76, 0.96), 0.98, 0.68)
+	var limb_mat := HellMaterials.create_emissive_material(Color(0.66, 0.84, 0.94), Color(0.34, 0.58, 0.82), 0.78, 0.54)
+	var hollow_mat := HellMaterials.create_emissive_material(Color(0.06, 0.10, 0.16), Color(0.14, 0.30, 0.48), 0.45, 0.92)
+	var coin_mat := HellMaterials.create_emissive_material(coin_tint, coin_tint, 3.2)
+
+	# Head, jaw, hollow eyes, open mouth, and gleaming coin under the tongue.
+	_add_ghost_part(ghost_rig, "Head", HellMaterials.get_cached_sphere_mesh(0.165), head_mat, Vector3(0.0, 1.62, 0.0), Vector3.ZERO, Vector3(0.92, 1.08, 0.96))
+	_add_ghost_part(ghost_rig, "Jaw", HellMaterials.get_cached_box_mesh(Vector3(0.14, 0.07, 0.12)), head_mat, Vector3(0.0, 1.49, 0.04))
+	_add_ghost_part(ghost_rig, "LeftEye", HellMaterials.get_cached_sphere_mesh(0.028), hollow_mat, Vector3(-0.056, 1.64, 0.135))
+	_add_ghost_part(ghost_rig, "RightEye", HellMaterials.get_cached_sphere_mesh(0.028), hollow_mat, Vector3(0.056, 1.64, 0.135))
+	_add_ghost_part(ghost_rig, "Mouth", HellMaterials.get_cached_box_mesh(Vector3(0.082, 0.042, 0.045)), hollow_mat, Vector3(0.0, 1.51, 0.115))
+	accent_mesh = _add_ghost_part(ghost_rig, "Accent", HellMaterials.get_cached_cylinder_mesh(0.045, 0.045, 0.016), coin_mat, Vector3(0.0, 1.50, 0.135))
+
+	# Neck, tapered human chest/torso, and pelvis.
+	_add_ghost_part(ghost_rig, "Neck", HellMaterials.get_cached_cylinder_mesh(0.056, 0.066, 0.14), body_mat, Vector3(0.0, 1.43, 0.0))
+	body_mesh = _add_ghost_part(ghost_rig, "Visual", HellMaterials.get_cached_cylinder_mesh(0.21, 0.145, 0.54), body_mat, Vector3(0.0, 1.14, 0.0), Vector3.ZERO, Vector3(1.14, 1.0, 0.68))
+	_add_ghost_part(ghost_rig, "Pelvis", HellMaterials.get_cached_cylinder_mesh(0.145, 0.165, 0.18), body_mat, Vector3(0.0, 0.82, 0.0), Vector3.ZERO, Vector3(1.08, 1.0, 0.72))
+
+	# Articulated reaching human arms & hands (left and right).
+	for side in [-1.0, 1.0]:
+		var tag := "Left" if side < 0.0 else "Right"
+		_add_ghost_part(ghost_rig, tag + "Shoulder", HellMaterials.get_cached_sphere_mesh(0.078), body_mat, Vector3(side * 0.25, 1.35, 0.0))
+		_add_ghost_part(ghost_rig, tag + "UpperArm", HellMaterials.get_cached_capsule_mesh(0.048, 0.32), limb_mat, Vector3(side * 0.27, 1.20, 0.08), Vector3(0.55, 0.0, side * 0.14))
+		_add_ghost_part(ghost_rig, tag + "Forearm", HellMaterials.get_cached_capsule_mesh(0.040, 0.30), limb_mat, Vector3(side * 0.25, 1.11, 0.28), Vector3(1.22, 0.0, side * 0.06))
+		_add_ghost_part(ghost_rig, tag + "Hand", HellMaterials.get_cached_box_mesh(Vector3(0.072, 0.034, 0.092)), head_mat, Vector3(side * 0.24, 1.09, 0.44), Vector3(0.12, 0.0, 0.0))
+
+	# Human legs & hovering spectral feet.
+	for side in [-1.0, 1.0]:
+		var tag := "Left" if side < 0.0 else "Right"
+		_add_ghost_part(ghost_rig, tag + "Thigh", HellMaterials.get_cached_capsule_mesh(0.066, 0.42), limb_mat, Vector3(side * 0.105, 0.58, 0.0))
+		_add_ghost_part(ghost_rig, tag + "Shin", HellMaterials.get_cached_cylinder_mesh(0.054, 0.034, 0.44), limb_mat, Vector3(side * 0.105, 0.24, -0.02))
+		_add_ghost_part(ghost_rig, tag + "Foot", HellMaterials.get_cached_box_mesh(Vector3(0.074, 0.044, 0.145)), limb_mat, Vector3(side * 0.105, 0.05, 0.03))
 
 
 func _hide_on_death() -> void:

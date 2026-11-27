@@ -73,18 +73,20 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 				if horiz_open != vert_open:
 					grid[y][x] = CELL_FLOOR
 
-	# Carve a 3x3 Boss Arena in the bottom-right corner inside the outer wall.
-	var arena_min_x := maxi(3, width - 4)
-	var arena_min_y := maxi(3, height - 4)
+	# Carve a spacious 5x5 Boss Arena in the bottom-right corner inside the outer wall.
+	var arena_min_x := maxi(3, width - 6)
+	var arena_min_y := maxi(3, height - 6)
 	for ay in range(arena_min_y, height - 1):
 		for ax in range(arena_min_x, width - 1):
 			grid[ay][ax] = CELL_ARENA
 
-	# Ensure the arena opens into the maze corridor.
+	# Ensure multiple clean approaches open into the arena from surrounding corridors.
 	grid[arena_min_y][arena_min_x - 1] = CELL_FLOOR
 	grid[arena_min_y - 1][arena_min_x] = CELL_FLOOR
+	grid[mini(height - 2, arena_min_y + 2)][arena_min_x - 1] = CELL_FLOOR
+	grid[arena_min_y - 1][mini(width - 2, arena_min_x + 2)] = CELL_FLOOR
 
-	var boss_cell := Vector2i(width - 3, height - 3)
+	var boss_cell := Vector2i(width - 4, height - 4)
 	var exit_cell := Vector2i(width - 2, height - 2)
 
 	# Collect open corridor cells (excluding spawn and arena).
@@ -135,7 +137,7 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 			enemy_cells.append(picked)
 
 	var pickup_cells: Array[Vector2i] = []
-	var pickup_count := 4
+	var pickup_count := clampi(int(float(width + height) / 8.0), 4, 8)
 	for i in range(pickup_count):
 		var idx := clampi(int((float(i + 1) / float(pickup_count + 1)) * float(open_cells.size())), 0, maxi(0, open_cells.size() - 1))
 		var picked := _pick_unused(open_cells, idx, used)

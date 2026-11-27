@@ -31,6 +31,8 @@ var arsenal: RefCounted = null
 var projectile_pool: RefCounted = null
 var camera: Camera3D = null
 var view_model: Node3D = null
+var left_arm_rig: Node3D = null
+var right_arm_rig: Node3D = null
 var left_arm_mesh: MeshInstance3D = null
 var right_arm_mesh: MeshInstance3D = null
 var kick_leg_mesh: MeshInstance3D = null
@@ -42,7 +44,10 @@ var is_crouching: bool = false
 var mouse_captured: bool = false
 var step_timer: float = 0.0
 var attack_recoil: float = 0.0
+var left_punch_timer: float = 0.0
+var right_punch_timer: float = 0.0
 var kick_anim_timer: float = 0.0
+var _arm_sway_time: float = 0.0
 var last_weapon_id: String = "left_punch"
 
 
@@ -99,17 +104,116 @@ func _ensure_body_nodes() -> void:
 		view_model.name = "ViewModel"
 		camera.add_child(view_model)
 
-		left_arm_mesh = _make_limb_mesh("LeftArm", Vector3(-0.34, -0.30, -0.55), Vector3(0.14, 0.14, 0.55))
-		right_arm_mesh = _make_limb_mesh("RightArm", Vector3(0.34, -0.30, -0.55), Vector3(0.14, 0.14, 0.55))
+		left_arm_rig = _build_human_arm_rig("LeftArmRig", -1.0)
+		right_arm_rig = _build_human_arm_rig("RightArmRig", 1.0)
+		left_arm_mesh = left_arm_rig.get_node("Forearm") as MeshInstance3D
+		right_arm_mesh = right_arm_rig.get_node("Forearm") as MeshInstance3D
 		kick_leg_mesh = _make_limb_mesh("KickLeg", Vector3(0.0, -0.62, -0.45), Vector3(0.18, 0.18, 0.72))
 		kick_leg_mesh.visible = false
 		weapon_mesh = _make_limb_mesh("WeaponMesh", Vector3(0.24, -0.22, -0.78), Vector3(0.10, 0.12, 0.65))
 		shield_mesh = _make_limb_mesh("ShieldMesh", Vector3(-0.42, -0.18, -0.58), Vector3(0.08, 0.44, 0.36))
-		view_model.add_child(left_arm_mesh)
-		view_model.add_child(right_arm_mesh)
+		view_model.add_child(left_arm_rig)
+		view_model.add_child(right_arm_rig)
 		view_model.add_child(kick_leg_mesh)
 		view_model.add_child(weapon_mesh)
 		view_model.add_child(shield_mesh)
+
+
+func _build_human_arm_rig(rig_name: String, side: float) -> Node3D:
+	var rig := Node3D.new()
+	rig.name = rig_name
+	rig.position = Vector3(side * 0.34, -0.34, -0.34)
+	rig.rotation = Vector3(0.16, -side * 0.22, side * 0.12)
+
+	var upper := MeshInstance3D.new()
+	upper.name = "UpperArm"
+	upper.mesh = HellMaterials.get_cached_capsule_mesh(0.062, 0.36)
+	upper.position = Vector3(side * 0.10, -0.07, 0.21)
+	upper.rotation = Vector3(1.18, -side * 0.16, side * 0.14)
+	rig.add_child(upper)
+
+	var elbow := MeshInstance3D.new()
+	elbow.name = "Elbow"
+	elbow.mesh = HellMaterials.get_cached_sphere_mesh(0.056)
+	elbow.position = Vector3(side * 0.05, -0.04, 0.06)
+	rig.add_child(elbow)
+
+	var forearm := MeshInstance3D.new()
+	forearm.name = "Forearm"
+	forearm.mesh = HellMaterials.get_cached_cylinder_mesh(0.039, 0.056, 0.34)
+	forearm.position = Vector3(0.0, 0.0, -0.10)
+	forearm.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	rig.add_child(forearm)
+
+	var wrist := MeshInstance3D.new()
+	wrist.name = "Wrist"
+	wrist.mesh = HellMaterials.get_cached_sphere_mesh(0.040)
+	wrist.position = Vector3(0.0, 0.006, -0.27)
+	rig.add_child(wrist)
+
+	var hand := Node3D.new()
+	hand.name = "Hand"
+	hand.position = Vector3(0.0, 0.01, -0.32)
+	hand.rotation = Vector3(0.08, -side * 0.10, -side * 0.34)
+	rig.add_child(hand)
+
+	var palm := MeshInstance3D.new()
+	palm.name = "Palm"
+	palm.mesh = HellMaterials.get_cached_box_mesh(Vector3(0.084, 0.036, 0.102))
+	palm.position = Vector3(0.0, 0.0, -0.03)
+	hand.add_child(palm)
+
+	var knuckles := MeshInstance3D.new()
+	knuckles.name = "KnuckleRidge"
+	knuckles.mesh = HellMaterials.get_cached_capsule_mesh(0.018, 0.088)
+	knuckles.position = Vector3(0.0, 0.005, -0.080)
+	knuckles.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	hand.add_child(knuckles)
+
+	var thumb_base := MeshInstance3D.new()
+	thumb_base.name = "ThumbBase"
+	thumb_base.mesh = HellMaterials.get_cached_capsule_mesh(0.014, 0.062)
+	thumb_base.position = Vector3(-side * 0.048, -0.004, -0.025)
+	thumb_base.rotation = Vector3(1.26, side * 0.52, 0.0)
+	hand.add_child(thumb_base)
+
+	var thumb_tip := MeshInstance3D.new()
+	thumb_tip.name = "ThumbTip"
+	thumb_tip.mesh = HellMaterials.get_cached_capsule_mesh(0.012, 0.044)
+	thumb_tip.position = Vector3(-side * 0.060, 0.004, -0.066)
+	thumb_tip.rotation = Vector3(1.48, side * 0.24, 0.0)
+	hand.add_child(thumb_tip)
+
+	var finger_x: Array[float] = [-0.031 * side, -0.010 * side, 0.011 * side, 0.030 * side]
+	var finger_len: Array[float] = [0.056, 0.064, 0.058, 0.046]
+	for i in range(4):
+		var prox := MeshInstance3D.new()
+		prox.name = "Finger_%d" % i
+		prox.mesh = HellMaterials.get_cached_capsule_mesh(0.011, finger_len[i])
+		prox.position = Vector3(finger_x[i], -0.004, -0.104 - finger_len[i] * 0.25)
+		prox.rotation = Vector3(1.38, -side * (float(i) - 1.5) * 0.05, 0.0)
+		hand.add_child(prox)
+
+		var tip := MeshInstance3D.new()
+		tip.name = "FingerTip_%d" % i
+		tip.mesh = HellMaterials.get_cached_capsule_mesh(0.0095, finger_len[i] * 0.72)
+		tip.position = Vector3(finger_x[i], -0.022, -0.126 - finger_len[i] * 0.45)
+		tip.rotation = Vector3(0.85, -side * (float(i) - 1.5) * 0.05, 0.0)
+		hand.add_child(tip)
+
+	return rig
+
+
+func _apply_arm_materials(arm_rig: Node3D, limb_mat: Material, hand_mat: Material) -> void:
+	if arm_rig == null:
+		return
+	for child in arm_rig.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).material_override = limb_mat
+		elif child.name == "Hand":
+			for hand_part in child.get_children():
+				if hand_part is MeshInstance3D:
+					(hand_part as MeshInstance3D).material_override = hand_mat
 
 
 func _make_limb_mesh(node_name: String, pos: Vector3, box_size: Vector3) -> MeshInstance3D:
@@ -123,9 +227,12 @@ func _make_limb_mesh(node_name: String, pos: Vector3, box_size: Vector3) -> Mesh
 func refresh_view_model() -> void:
 	if left_arm_mesh == null or right_arm_mesh == null:
 		return
-	var ghost_mat := HellMaterials.create_emissive_material(Color(0.65, 0.85, 0.98), Color(0.45, 0.72, 0.95), 1.2, 0.48)
-	var real_mat := HellMaterials.create_emissive_material(Color(0.72, 0.44, 0.36), Color(0.25, 0.05, 0.02), 0.35, 1.0)
-	var armored_mat := HellMaterials.create_emissive_material(Color(0.58, 0.56, 0.60), Color(0.35, 0.08, 0.04), 0.45, 1.0)
+	var ghost_arm_mat := HellMaterials.create_emissive_material(Color(0.70, 0.88, 0.98), Color(0.36, 0.66, 0.92), 0.82, 0.56)
+	var ghost_hand_mat := HellMaterials.create_emissive_material(Color(0.84, 0.96, 1.0), Color(0.54, 0.82, 1.0), 1.02, 0.62)
+	var real_arm_mat := HellMaterials.create_emissive_material(Color(0.76, 0.52, 0.42), Color(0.22, 0.07, 0.04), 0.30, 1.0)
+	var real_hand_mat := HellMaterials.create_emissive_material(Color(0.82, 0.58, 0.48), Color(0.24, 0.08, 0.05), 0.32, 1.0)
+	var armored_arm_mat := HellMaterials.create_emissive_material(Color(0.58, 0.56, 0.62), Color(0.32, 0.09, 0.05), 0.42, 1.0)
+	var armored_hand_mat := HellMaterials.create_emissive_material(Color(0.42, 0.34, 0.30), Color(0.28, 0.08, 0.04), 0.36, 1.0)
 
 	var has_la: bool = gm_ref != null and gm_ref.has_part(gm_ref.BodyPart.ARM_LEFT)
 	var has_ra: bool = gm_ref != null and gm_ref.has_part(gm_ref.BodyPart.ARM_RIGHT)
@@ -133,10 +240,18 @@ func refresh_view_model() -> void:
 	var has_plate: bool = gm_ref != null and gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.BREASTPLATE)
 	var has_greaves: bool = gm_ref != null and gm_ref.equipment != null and gm_ref.equipment.has_item(Equipment.Slot.GREAVES)
 
-	left_arm_mesh.material_override = (armored_mat if has_plate else real_mat) if has_la else ghost_mat
-	right_arm_mesh.material_override = (armored_mat if has_plate else real_mat) if has_ra else ghost_mat
+	_apply_arm_materials(
+		left_arm_rig,
+		(armored_arm_mat if has_plate else real_arm_mat) if has_la else ghost_arm_mat,
+		(armored_hand_mat if has_plate else real_hand_mat) if has_la else ghost_hand_mat
+	)
+	_apply_arm_materials(
+		right_arm_rig,
+		(armored_arm_mat if has_plate else real_arm_mat) if has_ra else ghost_arm_mat,
+		(armored_hand_mat if has_plate else real_hand_mat) if has_ra else ghost_hand_mat
+	)
 	if kick_leg_mesh != null:
-		kick_leg_mesh.material_override = (armored_mat if has_greaves else real_mat) if has_leg else ghost_mat
+		kick_leg_mesh.material_override = (armored_arm_mat if has_greaves else real_arm_mat) if has_leg else ghost_arm_mat
 
 	var wid: String = arsenal.current_id if arsenal != null else "left_punch"
 	if weapon_mesh != null:
@@ -320,6 +435,10 @@ func perform_attack(targets: Array, force_weapon_id: String = "", is_wall_fn: Ca
 	last_weapon_id = wid
 	if wid == "kick":
 		kick_anim_timer = 0.25
+	elif wid == "left_punch":
+		left_punch_timer = 0.22
+	elif wid == "right_punch":
+		right_punch_timer = 0.22
 	_play_attack_sfx(wid)
 
 	var origin := camera.global_position if (camera != null and is_inside_tree()) else global_position + Vector3(0.0, 1.5, 0.0)
@@ -433,6 +552,18 @@ func _physics_process(delta: float) -> void:
 		attack_recoil = maxf(0.0, attack_recoil - delta * 1.4)
 		if view_model != null:
 			view_model.position.z = attack_recoil
+	_arm_sway_time += delta
+	var sway_y := sin(_arm_sway_time * 2.4) * 0.012
+	if left_punch_timer > 0.0:
+		left_punch_timer = maxf(0.0, left_punch_timer - delta)
+	if right_punch_timer > 0.0:
+		right_punch_timer = maxf(0.0, right_punch_timer - delta)
+	if left_arm_rig != null:
+		var l_thrust := sin((left_punch_timer / 0.22) * PI) * 0.28 if left_punch_timer > 0.0 else 0.0
+		left_arm_rig.position = Vector3(-0.34 + l_thrust * 0.35, -0.34 + sway_y + l_thrust * 0.12, -0.34 - l_thrust)
+	if right_arm_rig != null:
+		var r_thrust := sin((right_punch_timer / 0.22) * PI) * 0.28 if right_punch_timer > 0.0 else 0.0
+		right_arm_rig.position = Vector3(0.34 - r_thrust * 0.35, -0.34 - sway_y + r_thrust * 0.12, -0.34 - r_thrust)
 	if kick_anim_timer > 0.0:
 		kick_anim_timer = maxf(0.0, kick_anim_timer - delta)
 		if kick_leg_mesh != null:

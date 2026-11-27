@@ -225,7 +225,7 @@ func _build_environment_and_maze() -> void:
 	var ceiling_mesh := MeshInstance3D.new()
 	ceiling_mesh.name = "HellCeiling"
 	var ceil_w := float(width) * CELL_SIZE
-	var ceil_d := float(height - (3 if (set_number == 3 and level_number == 6) else 0)) * CELL_SIZE
+	var ceil_d := float(height - (5 if (set_number == 3 and level_number == 6) else 0)) * CELL_SIZE
 	ceiling_mesh.mesh = HellMaterials.get_cached_box_mesh(Vector3(ceil_w, 0.4, maxf(CELL_SIZE, ceil_d)))
 	ceiling_mesh.material_override = HellMaterials.create_ceiling_material(set_number)
 	ceiling_mesh.position = Vector3(ceil_w * 0.5, WALL_HEIGHT + 0.2, ceil_d * 0.5)
@@ -243,7 +243,7 @@ func _build_environment_and_maze() -> void:
 			var wpos := cell_to_world(Vector2i(x, y))
 			if c == MazeGenerator.CELL_WALL:
 				wall_positions.append(Vector3(wpos.x, WALL_HEIGHT * 0.5, wpos.z))
-			elif c == MazeGenerator.CELL_ARENA and (x == width - 4 or y == height - 4):
+			elif c == MazeGenerator.CELL_ARENA and (x == width - 6 or y == height - 6):
 				var pillar := MeshInstance3D.new()
 				pillar.mesh = pillar_mesh_res
 				pillar.material_override = bone_mat

@@ -11,7 +11,9 @@ func test_all_18_mazes_generate_and_pass_reachability_validation() -> void:
 			assert_false(maze.is_empty(), "Empty maze at %d-%d" % [s, l])
 			var check := LevelValidator.validate_maze(maze)
 			assert_true(bool(check["valid"]), "Invalid maze %d-%d: %s" % [s, l, str(check["errors"])])
-			assert_gt(int(check["reachable_count"]), 10)
+			assert_gte(int(maze["width"]), 17)
+			assert_gte(int(maze["height"]), 17)
+			assert_gt(int(check["reachable_count"]), 60)
 			if s >= 2:
 				assert_gte((maze["shrine"] as Vector2i).x, 0)
 

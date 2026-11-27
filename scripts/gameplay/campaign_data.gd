@@ -20,8 +20,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 1, "index": 1,
 		"title": "Ash Corridor of the Nameless",
-		"maze_width": 9, "maze_height": 9,
-		"enemy_types": ["ghost"], "enemy_count": 4,
+		"maze_width": 17, "maze_height": 17,
+		"enemy_types": ["ghost"], "enemy_count": 6,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Marrow-Thief Cael",
@@ -41,8 +41,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 2, "index": 2,
 		"title": "Gallery of Sundered Steps",
-		"maze_width": 9, "maze_height": 11,
-		"enemy_types": ["ghost"], "enemy_count": 5,
+		"maze_width": 17, "maze_height": 19,
+		"enemy_types": ["ghost"], "enemy_count": 7,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Vexis the Hobbler",
@@ -62,8 +62,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 3, "index": 3,
 		"title": "Vault of Severed Oaths",
-		"maze_width": 11, "maze_height": 11,
-		"enemy_types": ["ghost"], "enemy_count": 6,
+		"maze_width": 19, "maze_height": 19,
+		"enemy_types": ["ghost"], "enemy_count": 8,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Ashen Grasp",
@@ -83,8 +83,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 4, "index": 4,
 		"title": "Furnace of the Sword-Hand",
-		"maze_width": 11, "maze_height": 11,
-		"enemy_types": ["ghost"], "enemy_count": 7,
+		"maze_width": 19, "maze_height": 21,
+		"enemy_types": ["ghost"], "enemy_count": 9,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Cinder-Duelist Orin",
@@ -104,8 +104,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 5, "index": 5,
 		"title": "Ossuary of Hollow Ribs",
-		"maze_width": 11, "maze_height": 13,
-		"enemy_types": ["ghost"], "enemy_count": 8,
+		"maze_width": 21, "maze_height": 21,
+		"enemy_types": ["ghost"], "enemy_count": 10,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Brimstone Flayer",
@@ -125,8 +125,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 1, "level": 6, "index": 6,
 		"title": "Throne of the Bloodied Crown",
-		"maze_width": 13, "maze_height": 13,
-		"enemy_types": ["ghost"], "enemy_count": 9,
+		"maze_width": 21, "maze_height": 23,
+		"enemy_types": ["ghost"], "enemy_count": 12,
 		"has_shrine": false, "toll_cost": 0,
 		"boss": {
 			"name": "Dread-Choir Scribe",
@@ -148,8 +148,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 1, "index": 7,
 		"title": "Foundry of the Gladius",
-		"maze_width": 11, "maze_height": 13,
-		"enemy_types": ["flame_imp", "bone_stalker"], "enemy_count": 7,
+		"maze_width": 21, "maze_height": 23,
+		"enemy_types": ["flame_imp", "bone_stalker"], "enemy_count": 10,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Pyre-Smith Vulkar",
@@ -169,8 +169,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 2, "index": 8,
 		"title": "Bulwark of Charred Oak",
-		"maze_width": 13, "maze_height": 13,
-		"enemy_types": ["flame_imp", "bone_stalker", "hellhound"], "enemy_count": 8,
+		"maze_width": 23, "maze_height": 23,
+		"enemy_types": ["flame_imp", "bone_stalker", "hellhound"], "enemy_count": 11,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Iron-Maw Bastion",
@@ -190,8 +190,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 3, "index": 9,
 		"title": "Catacomb of the Iron Brow",
-		"maze_width": 13, "maze_height": 13,
-		"enemy_types": ["flame_imp", "hellhound", "cacodemon"], "enemy_count": 9,
+		"maze_width": 23, "maze_height": 25,
+		"enemy_types": ["flame_imp", "hellhound", "cacodemon"], "enemy_count": 12,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Gaze of the Cinder-Eye",
@@ -211,8 +211,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 4, "index": 10,
 		"title": "Crucible of the Rib-Plate",
-		"maze_width": 13, "maze_height": 15,
-		"enemy_types": ["bone_stalker", "hellhound", "cacodemon"], "enemy_count": 10,
+		"maze_width": 25, "maze_height": 25,
+		"enemy_types": ["bone_stalker", "hellhound", "cacodemon"], "enemy_count": 13,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Molten Cuirassier",
@@ -232,8 +232,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 5, "index": 11,
 		"title": "Trench of Searing Greaves",
-		"maze_width": 15, "maze_height": 15,
-		"enemy_types": ["flame_imp", "bone_stalker", "cacodemon", "obsidian_golem"], "enemy_count": 10,
+		"maze_width": 25, "maze_height": 27,
+		"enemy_types": ["flame_imp", "bone_stalker", "cacodemon", "obsidian_golem"], "enemy_count": 14,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Cinder-Hound Sovereign",
@@ -253,8 +253,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 2, "level": 6, "index": 12,
 		"title": "Citadel of the Twin Relics",
-		"maze_width": 15, "maze_height": 15,
-		"enemy_types": ["flame_imp", "hellhound", "cacodemon", "obsidian_golem"], "enemy_count": 11,
+		"maze_width": 27, "maze_height": 27,
+		"enemy_types": ["flame_imp", "hellhound", "cacodemon", "obsidian_golem"], "enemy_count": 15,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "General Khaz-Gorr",
@@ -276,8 +276,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 1, "index": 13,
 		"title": "First Mile — Gate of the Ferryman",
-		"maze_width": 15, "maze_height": 15,
-		"enemy_types": ["flame_imp", "bone_stalker", "hellhound", "cacodemon", "obsidian_golem"], "enemy_count": 11,
+		"maze_width": 27, "maze_height": 27,
+		"enemy_types": ["flame_imp", "bone_stalker", "hellhound", "cacodemon", "obsidian_golem"], "enemy_count": 14,
 		"has_shrine": true, "toll_cost": 10,
 		"boss": {
 			"name": "Toll-Keeper Charonax",
@@ -299,8 +299,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 2, "index": 14,
 		"title": "Second Mile — Spire of Whispering Skulls",
-		"maze_width": 15, "maze_height": 17,
-		"enemy_types": ["flame_imp", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 12,
+		"maze_width": 27, "maze_height": 29,
+		"enemy_types": ["flame_imp", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 15,
 		"has_shrine": true, "toll_cost": 15,
 		"boss": {
 			"name": "Sorrow-Weaver Nyx",
@@ -322,8 +322,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 3, "index": 15,
 		"title": "Third Mile — Bridge of Living Embers",
-		"maze_width": 15, "maze_height": 17,
-		"enemy_types": ["bone_stalker", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 13,
+		"maze_width": 29, "maze_height": 29,
+		"enemy_types": ["bone_stalker", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 16,
 		"has_shrine": true, "toll_cost": 20,
 		"boss": {
 			"name": "Pyroclast Judicator",
@@ -345,8 +345,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 4, "index": 16,
 		"title": "Fourth Mile — Labyrinth of False Sentences",
-		"maze_width": 17, "maze_height": 17,
-		"enemy_types": ["flame_imp", "bone_stalker", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 14,
+		"maze_width": 29, "maze_height": 31,
+		"enemy_types": ["flame_imp", "bone_stalker", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 17,
 		"has_shrine": true, "toll_cost": 25,
 		"boss": {
 			"name": "Inquisitor Vael",
@@ -368,8 +368,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 5, "index": 17,
 		"title": "Fifth Mile — Threshold of the Pit",
-		"maze_width": 17, "maze_height": 17,
-		"enemy_types": ["hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 15,
+		"maze_width": 31, "maze_height": 31,
+		"enemy_types": ["hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 18,
 		"has_shrine": true, "toll_cost": 30,
 		"boss": {
 			"name": "Dread-Seraph Ignis",
@@ -391,8 +391,8 @@ const LEVELS: Array[Dictionary] = [
 	{
 		"set": 3, "level": 6, "index": 18,
 		"title": "Sixth Mile — The Long Hard Road Out of Hell",
-		"maze_width": 17, "maze_height": 17,
-		"enemy_types": ["bone_stalker", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 16,
+		"maze_width": 31, "maze_height": 33,
+		"enemy_types": ["bone_stalker", "hellhound", "cacodemon", "obsidian_golem", "arch_fiend"], "enemy_count": 20,
 		"has_shrine": true, "toll_cost": 0,
 		"boss": {
 			"name": "Malakor, Arch-Warden of False Condemnation",
