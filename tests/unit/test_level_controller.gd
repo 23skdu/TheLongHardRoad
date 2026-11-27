@@ -5,6 +5,7 @@ const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
 const AudioManagerScript := preload("res://scripts/autoload/audio_manager.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
 const Pickup := preload("res://scripts/gameplay/pickup.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 var gm: Node
 var audio: Node
@@ -122,3 +123,49 @@ func test_set_3_lava_hazards_toll_gate_and_callbacks() -> void:
 	level._setup_hud()
 	var b: MeshInstance3D = level._spawn_beacon("TmpBeacon", Vector3.ZERO, Color.RED)
 	assert_not_null(b)
+
+
+func test_set_3_past_life_relic_world_drops_fire_resist_medallion_and_locket() -> void:
+	assert_true(level.build_level(3, 3, gm, audio, null))
+	assert_true(level._is_melee_weapon("gladius"))
+	assert_true(level._is_melee_weapon("left_punch"))
+	assert_false(level._is_melee_weapon("pistol"))
+
+	# Baseline lava hazard deals 6.0 HP (no armor, no Acquittal Seal).
+	gm.vitals.armor = 0.0
+	gm.vitals.health = gm.vitals.max_health
+	assert_true(level.check_lava_hazard(level.lava_hazards[0], 1.0))
+	assert_almost_eq(gm.vitals.health, 94.0, 0.01)
+
+	# Silver Acquittal Seal reduces lava hazard damage by 25% (6.0 -> 4.5).
+	gm.reclaim_relic(PastLifeRelics.Relic.ACQUITTAL_SEAL)
+	gm.vitals.armor = 0.0
+	gm.vitals.health = gm.vitals.max_health
+	assert_true(level.check_lava_hazard(level.lava_hazards[0], 1.0))
+	assert_almost_eq(gm.vitals.health, gm.vitals.max_health - 4.5, 0.01)
+
+	# Cracked Bronze Medallion restores armor on enemy defeat.
+	gm.reclaim_relic(PastLifeRelics.Relic.BRONZE_MEDALLION)
+	gm.vitals.armor = 10.0
+	level._on_enemy_defeated(null, 5)
+	assert_almost_eq(gm.vitals.armor, 16.0, 0.01)
+
+	# Defeating Set 3 Level 3 boss drops Charred Family Locket + world relic drop.
+	level.boss_actor.receive_damage(2000.0, gm)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.FAMILY_LOCKET))
+	var found_relic_drop := false
+	for d in level.world_drops:
+		if str(d["kind"]) == "past_life_relic" and str(d["label"]) == "Charred Family Locket":
+			found_relic_drop = true
+	assert_true(found_relic_drop)
+	assert_true(level.hud.banner_label.text.contains("Charred Family Locket"))
+	assert_true(level.hud.vision_label.text.contains("Family Locket"))
+
+	# Charred Family Locket heals on melee kill, NOT on ranged kill.
+	gm.vitals.health = 50.0
+	level.player.last_weapon_id = "pistol"
+	level._on_enemy_defeated(null, 5)
+	assert_almost_eq(gm.vitals.health, 50.0, 0.01)
+	level.player.last_weapon_id = "gladius"
+	level._on_enemy_defeated(null, 5)
+	assert_almost_eq(gm.vitals.health, 55.0, 0.01)

@@ -413,9 +413,13 @@ func _spawn_beacon(beacon_name: String, pos: Vector3, color: Color) -> MeshInsta
 func spawn_world_drop(kind: String, pos: Vector3, label: String, pickup: RefCounted = null) -> Dictionary:
 	var mi := MeshInstance3D.new()
 	mi.name = "WorldDrop_%s_%d" % [kind, world_drops.size()]
-	var col := Color(1.0, 0.84, 0.22) if kind == "coin" else Color(1.0, 0.32, 0.12)
+	var col := Color(1.0, 0.32, 0.12)
 	if kind == "coin":
+		col = Color(1.0, 0.84, 0.22)
 		mi.mesh = HellMaterials.get_cached_cylinder_mesh(0.22, 0.22, 0.08)
+	elif kind == "past_life_relic":
+		col = Color(1.0, 0.88, 0.42)
+		mi.mesh = HellMaterials.get_cached_sphere_mesh(0.34)
 	else:
 		mi.mesh = HellMaterials.get_cached_sphere_mesh(0.32)
 	mi.material_override = HellMaterials.create_emissive_material(col, col, 2.8)
@@ -458,7 +462,10 @@ func check_lava_hazard(ppos: Vector3, delta: float) -> bool:
 	for hz in lava_hazards:
 		if ppos.distance_squared_to(hz) <= 1.6:
 			_lava_tick_timer = 0.75
-			player.apply_incoming_damage(6.0)
+			var fire_resist := 0.0
+			if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
+				fire_resist = clampf(float(gm_ref.relics.fire_resistance()), 0.0, 0.9)
+			player.apply_incoming_damage(6.0 * (1.0 - fire_resist))
 			return true
 	return false
 
@@ -571,15 +578,34 @@ func _on_weapon_changed(_wid: String) -> void:
 	_hud_dirty = true
 
 
+func _is_melee_weapon(weapon_id: String) -> bool:
+	return weapon_id in ["left_punch", "right_punch", "kick", "gladius"]
+
+
 func _on_enemy_defeated(actor: Node, coin_value: int) -> void:
 	live_targets.erase(actor)
+	var awarded_coins := coin_value
+	if gm_ref != null and "relics" in gm_ref and gm_ref.relics != null:
+		awarded_coins = int(ceil(float(coin_value) * float(gm_ref.relics.coin_multiplier())))
+		var armor_restore: float = float(gm_ref.relics.kill_armor_restore())
+		if armor_restore > 0.0 and gm_ref.vitals != null:
+			gm_ref.vitals.add_armor(armor_restore)
+		var leech: float = float(gm_ref.relics.melee_life_leech())
+		if leech > 0.0 and gm_ref.vitals != null:
+			var used_wid := ""
+			if player != null and "last_weapon_id" in player:
+				used_wid = str(player.last_weapon_id)
+			elif player != null and player.arsenal != null:
+				used_wid = str(player.arsenal.current_id)
+			if _is_melee_weapon(used_wid):
+				gm_ref.vitals.heal(leech)
 	if actor is Node3D:
-		spawn_world_drop("coin", (actor as Node3D).position, "%d coin(s)" % coin_value)
+		spawn_world_drop("coin", (actor as Node3D).position, "%d coin(s)" % awarded_coins)
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 		audio_ref.play_named_sfx("enemy_death")
 		audio_ref.play_named_sfx("coin_pickup")
 	if hud != null:
-		hud.show_banner("Soul vanquished! Recovered %d coin(s) from under its tongue." % coin_value, 2.5)
+		hud.show_banner("Soul vanquished! Recovered %d coin(s) from under its tongue." % awarded_coins, 2.5)
 	_hud_dirty = true
 	_refresh_hud()
 
@@ -595,8 +621,10 @@ func _on_boss_phase_changed(_actor: Node, _phase: int) -> void:
 func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 	live_targets.erase(actor)
 	exit_unlocked = true
+	var is_past_life := int(reward.get("reward_relic", -1)) >= 0
 	if actor is Node3D:
-		spawn_world_drop("relic", (actor as Node3D).position, str(reward.get("reward_label", "Relic")))
+		var drop_kind := "past_life_relic" if is_past_life else "relic"
+		spawn_world_drop(drop_kind, (actor as Node3D).position, str(reward.get("reward_label", "Relic")))
 	if player != null and player.has_method("refresh_view_model"):
 		player.refresh_view_model()
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
@@ -607,10 +635,20 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 		var defeat_line := str(reward.get("defeat_line", ""))
 		if defeat_line != "":
 			hud.show_boss_dialogue(b_name, defeat_line, 5.0)
+		var relic_clue := str(reward.get("relic_clue", ""))
 		var mem := str(reward.get("memory_fragment", ""))
-		if mem != "":
-			hud.show_vision_flashback(mem, 6.0)
-		var msg := "Reclaimed: %s! %s" % [str(reward.get("reward_label", "")), mem]
+		var vision_text := mem
+		if relic_clue != "" and mem != "":
+			vision_text = "%s\n%s" % [relic_clue, mem]
+		elif relic_clue != "":
+			vision_text = relic_clue
+		if vision_text != "":
+			hud.show_vision_flashback(vision_text, 6.0)
+		var msg := ""
+		if is_past_life:
+			msg = "Past-Life Relic Recovered: %s! %s" % [str(reward.get("reward_label", "")), relic_clue if relic_clue != "" else mem]
+		else:
+			msg = "Reclaimed: %s! %s" % [str(reward.get("reward_label", "")), mem]
 		hud.show_banner(msg, 7.0)
 		if str(reward.get("reward_type", "")) == "victory":
 			if player != null and player.has_method("set_mouse_captured"):

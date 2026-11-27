@@ -43,6 +43,7 @@ var mouse_captured: bool = false
 var step_timer: float = 0.0
 var attack_recoil: float = 0.0
 var kick_anim_timer: float = 0.0
+var last_weapon_id: String = "left_punch"
 
 
 func _ready() -> void:
@@ -316,6 +317,7 @@ func perform_attack(targets: Array, force_weapon_id: String = "", is_wall_fn: Ca
 
 	attack_recoil = 0.14
 	var wid := str(shot["weapon_id"])
+	last_weapon_id = wid
 	if wid == "kick":
 		kick_anim_timer = 0.25
 	_play_attack_sfx(wid)
