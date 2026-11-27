@@ -260,6 +260,11 @@ func _build_visual_for_type(kind: String, boss_scale: bool) -> void:
 				coin_tint = Color(0.85, 0.90, 0.98)
 		_build_humanoid_ghost_visual(coin_tint)
 		return
+	if boss_scale:
+		var s_num: int = boss_model.set_number if boss_model != null else 1
+		var l_num: int = boss_model.level_number if boss_model != null else 1
+		_build_boss_visual(s_num, l_num)
+		return
 
 	body_mesh = MeshInstance3D.new()
 	body_mesh.name = "Visual"
@@ -373,6 +378,130 @@ func _build_humanoid_ghost_visual(coin_tint: Color) -> void:
 		_add_ghost_part(ghost_rig, tag + "Thigh", HellMaterials.get_cached_capsule_mesh(0.066, 0.42), limb_mat, Vector3(side * 0.105, 0.58, 0.0))
 		_add_ghost_part(ghost_rig, tag + "Shin", HellMaterials.get_cached_cylinder_mesh(0.054, 0.034, 0.44), limb_mat, Vector3(side * 0.105, 0.24, -0.02))
 		_add_ghost_part(ghost_rig, tag + "Foot", HellMaterials.get_cached_box_mesh(Vector3(0.074, 0.044, 0.145)), limb_mat, Vector3(side * 0.105, 0.05, 0.03))
+
+
+func _boss_theme(set_num: int, level_num: int) -> Dictionary:
+	var idx := clampi((set_num - 1) * 6 + (level_num - 1), 0, 17)
+	var themes: Array[Dictionary] = [
+		{"body": Color(0.45, 0.36, 0.30), "armor": Color(0.24, 0.16, 0.14), "glow": Color(1.0, 0.42, 0.08), "crown": "horns", "weapon": "cleaver", "wings": false, "shield": false, "scale": 1.00},
+		{"body": Color(0.46, 0.18, 0.14), "armor": Color(0.28, 0.22, 0.20), "glow": Color(1.0, 0.28, 0.06), "crown": "ram", "weapon": "flail", "wings": false, "shield": false, "scale": 1.02},
+		{"body": Color(0.24, 0.18, 0.30), "armor": Color(0.16, 0.12, 0.20), "glow": Color(0.65, 0.42, 1.0), "crown": "spikes", "weapon": "claws", "wings": false, "shield": false, "scale": 1.04},
+		{"body": Color(0.56, 0.36, 0.18), "armor": Color(0.32, 0.18, 0.10), "glow": Color(1.0, 0.68, 0.18), "crown": "crest", "weapon": "sword", "wings": false, "shield": false, "scale": 1.05},
+		{"body": Color(0.62, 0.14, 0.08), "armor": Color(0.20, 0.08, 0.06), "glow": Color(1.0, 0.32, 0.04), "crown": "horns", "weapon": "twin_cleavers", "wings": false, "shield": false, "scale": 1.12},
+		{"body": Color(0.38, 0.06, 0.08), "armor": Color(0.74, 0.64, 0.52), "glow": Color(1.0, 0.16, 0.14), "crown": "halo", "weapon": "staff", "wings": false, "shield": false, "scale": 1.15},
+		{"body": Color(0.50, 0.20, 0.08), "armor": Color(0.26, 0.24, 0.26), "glow": Color(1.0, 0.52, 0.08), "crown": "horns", "weapon": "hammer", "wings": false, "shield": false, "scale": 1.12},
+		{"body": Color(0.28, 0.26, 0.30), "armor": Color(0.42, 0.38, 0.34), "glow": Color(0.95, 0.55, 0.14), "crown": "crest", "weapon": "hammer", "wings": false, "shield": true, "scale": 1.18},
+		{"body": Color(0.52, 0.10, 0.16), "armor": Color(0.24, 0.20, 0.24), "glow": Color(1.0, 0.24, 0.22), "crown": "cyclops", "weapon": "staff", "wings": false, "shield": false, "scale": 1.14},
+		{"body": Color(0.44, 0.16, 0.10), "armor": Color(0.58, 0.42, 0.26), "glow": Color(1.0, 0.44, 0.08), "crown": "crest", "weapon": "sword", "wings": false, "shield": false, "scale": 1.18},
+		{"body": Color(0.26, 0.08, 0.08), "armor": Color(0.44, 0.22, 0.14), "glow": Color(1.0, 0.26, 0.06), "crown": "ram", "weapon": "claws", "wings": false, "shield": false, "scale": 1.16},
+		{"body": Color(0.20, 0.12, 0.14), "armor": Color(0.76, 0.56, 0.20), "glow": Color(1.0, 0.84, 0.22), "crown": "crown", "weapon": "spear", "wings": true, "shield": true, "scale": 1.26},
+		{"body": Color(0.26, 0.20, 0.14), "armor": Color(0.68, 0.50, 0.22), "glow": Color(1.0, 0.78, 0.24), "crown": "hood", "weapon": "staff", "wings": false, "shield": false, "scale": 1.18},
+		{"body": Color(0.22, 0.16, 0.38), "armor": Color(0.48, 0.34, 0.62), "glow": Color(0.52, 0.78, 1.0), "crown": "halo", "weapon": "staff", "wings": true, "shield": false, "scale": 1.18},
+		{"body": Color(0.58, 0.24, 0.08), "armor": Color(0.32, 0.16, 0.10), "glow": Color(1.0, 0.56, 0.12), "crown": "crown", "weapon": "halberd", "wings": false, "shield": false, "scale": 1.22},
+		{"body": Color(0.32, 0.06, 0.12), "armor": Color(0.16, 0.12, 0.16), "glow": Color(1.0, 0.14, 0.28), "crown": "spikes", "weapon": "twin_cleavers", "wings": false, "shield": false, "scale": 1.22},
+		{"body": Color(0.68, 0.52, 0.32), "armor": Color(0.84, 0.86, 0.92), "glow": Color(1.0, 0.86, 0.42), "crown": "halo", "weapon": "sword", "wings": true, "shield": true, "scale": 1.28},
+		{"body": Color(0.16, 0.05, 0.08), "armor": Color(0.64, 0.14, 0.14), "glow": Color(1.0, 0.42, 0.12), "crown": "crown", "weapon": "greatsword", "wings": true, "shield": false, "scale": 1.36},
+	]
+	return themes[idx]
+
+
+func _build_boss_visual(set_num: int, level_num: int) -> void:
+	if ghost_rig != null and is_instance_valid(ghost_rig):
+		remove_child(ghost_rig)
+		ghost_rig.free()
+	ghost_rig = Node3D.new()
+	ghost_rig.name = "BossRig_%d_%d" % [set_num, level_num]
+	add_child(ghost_rig)
+
+	var t := _boss_theme(set_num, level_num)
+	var sc := float(t["scale"])
+	ghost_rig.scale = Vector3(sc, sc, sc)
+
+	var body_col: Color = t["body"]
+	var armor_col: Color = t["armor"]
+	var glow_col: Color = t["glow"]
+	var body_mat := HellMaterials.create_emissive_material(body_col, glow_col * 0.35, 0.85, 1.0)
+	var armor_mat := HellMaterials.create_emissive_material(armor_col, glow_col * 0.45, 0.95, 1.0)
+	var glow_mat := HellMaterials.create_emissive_material(glow_col, glow_col, 3.0, 1.0)
+	var dark_mat := HellMaterials.create_emissive_material(Color(0.08, 0.04, 0.05), Color(0.18, 0.04, 0.04), 0.35, 1.0)
+
+	# Armored demonic head, brow, glowing eyes, and chest/torso core.
+	_add_ghost_part(ghost_rig, "Head", HellMaterials.get_cached_sphere_mesh(0.24), body_mat, Vector3(0.0, 2.28, 0.0), Vector3.ZERO, Vector3(0.95, 1.08, 1.0))
+	_add_ghost_part(ghost_rig, "Jaw", HellMaterials.get_cached_box_mesh(Vector3(0.24, 0.12, 0.22)), armor_mat, Vector3(0.0, 2.08, 0.06))
+	if str(t["crown"]) == "cyclops":
+		_add_ghost_part(ghost_rig, "CenterEye", HellMaterials.get_cached_sphere_mesh(0.085), glow_mat, Vector3(0.0, 2.30, 0.20))
+	else:
+		_add_ghost_part(ghost_rig, "LeftEye", HellMaterials.get_cached_sphere_mesh(0.042), glow_mat, Vector3(-0.085, 2.31, 0.19))
+		_add_ghost_part(ghost_rig, "RightEye", HellMaterials.get_cached_sphere_mesh(0.042), glow_mat, Vector3(0.085, 2.31, 0.19))
+
+	_add_ghost_part(ghost_rig, "Neck", HellMaterials.get_cached_cylinder_mesh(0.11, 0.14, 0.18), body_mat, Vector3(0.0, 1.98, 0.0))
+	body_mesh = _add_ghost_part(ghost_rig, "Visual", HellMaterials.get_cached_cylinder_mesh(0.42, 0.26, 0.82), armor_mat, Vector3(0.0, 1.54, 0.0), Vector3.ZERO, Vector3(1.18, 1.0, 0.72))
+	_add_ghost_part(ghost_rig, "ChestCore", HellMaterials.get_cached_sphere_mesh(0.14), glow_mat, Vector3(0.0, 1.62, 0.26))
+	_add_ghost_part(ghost_rig, "Belt", HellMaterials.get_cached_cylinder_mesh(0.28, 0.30, 0.18), dark_mat, Vector3(0.0, 1.06, 0.0), Vector3.ZERO, Vector3(1.12, 1.0, 0.76))
+
+	# Distinct headgear / crown / horns / halo.
+	var crown_kind := str(t["crown"])
+	accent_mesh = _add_ghost_part(ghost_rig, "Accent", HellMaterials.get_cached_cylinder_mesh(0.24, 0.22, 0.10), glow_mat, Vector3(0.0, 2.54, 0.0))
+	match crown_kind:
+		"horns", "ram", "crown":
+			var horn_tilt := 0.55 if crown_kind == "ram" else 0.32
+			for side in [-1.0, 1.0]:
+				_add_ghost_part(ghost_rig, "Horn_%d" % int(side + 2), HellMaterials.get_cached_cylinder_mesh(0.02, 0.075, 0.44), glow_mat, Vector3(side * 0.22, 2.56, -0.02), Vector3(-0.2, 0.0, -side * horn_tilt))
+		"spikes":
+			for i in range(5):
+				var ang := (float(i) - 2.0) * 0.42
+				_add_ghost_part(ghost_rig, "Spike_%d" % i, HellMaterials.get_cached_cylinder_mesh(0.015, 0.05, 0.36), glow_mat, Vector3(sin(ang) * 0.22, 2.60, cos(ang) * 0.08 - 0.04), Vector3(0.0, 0.0, -ang * 0.7))
+		"crest":
+			_add_ghost_part(ghost_rig, "HelmCrest", HellMaterials.get_cached_box_mesh(Vector3(0.08, 0.32, 0.52)), glow_mat, Vector3(0.0, 2.64, -0.04))
+		"halo":
+			_add_ghost_part(ghost_rig, "HaloRing", HellMaterials.get_cached_cylinder_mesh(0.46, 0.46, 0.04), glow_mat, Vector3(0.0, 2.42, -0.22), Vector3(PI * 0.5, 0.0, 0.0))
+		"hood":
+			_add_ghost_part(ghost_rig, "Hood", HellMaterials.get_cached_capsule_mesh(0.32, 0.42), armor_mat, Vector3(0.0, 2.34, -0.08), Vector3(0.25, 0.0, 0.0))
+
+	# Heavy pauldrons, muscular arms, and legs.
+	for side in [-1.0, 1.0]:
+		var tag := "Left" if side < 0.0 else "Right"
+		_add_ghost_part(ghost_rig, tag + "Pauldron", HellMaterials.get_cached_sphere_mesh(0.20), armor_mat, Vector3(side * 0.54, 1.88, 0.0))
+		_add_ghost_part(ghost_rig, tag + "UpperArm", HellMaterials.get_cached_capsule_mesh(0.11, 0.48), body_mat, Vector3(side * 0.58, 1.56, 0.08), Vector3(0.35, 0.0, side * 0.18))
+		_add_ghost_part(ghost_rig, tag + "Forearm", HellMaterials.get_cached_capsule_mesh(0.095, 0.46), armor_mat, Vector3(side * 0.54, 1.28, 0.28), Vector3(1.10, 0.0, side * 0.08))
+		_add_ghost_part(ghost_rig, tag + "Thigh", HellMaterials.get_cached_capsule_mesh(0.13, 0.56), body_mat, Vector3(side * 0.20, 0.72, 0.0))
+		_add_ghost_part(ghost_rig, tag + "Greave", HellMaterials.get_cached_cylinder_mesh(0.12, 0.09, 0.56), armor_mat, Vector3(side * 0.20, 0.30, 0.0))
+
+	# Optional blazing wings.
+	if bool(t["wings"]):
+		for side in [-1.0, 1.0]:
+			var tag := "Left" if side < 0.0 else "Right"
+			_add_ghost_part(ghost_rig, tag + "WingUpper", HellMaterials.get_cached_box_mesh(Vector3(0.95, 0.36, 0.06)), glow_mat, Vector3(side * 0.86, 1.98, -0.34), Vector3(0.15, -side * 0.35, side * 0.38))
+			_add_ghost_part(ghost_rig, tag + "WingLower", HellMaterials.get_cached_box_mesh(Vector3(0.75, 0.26, 0.05)), armor_mat, Vector3(side * 0.74, 1.52, -0.32), Vector3(0.10, -side * 0.30, -side * 0.22))
+
+	# Optional tower shield on left arm.
+	if bool(t["shield"]):
+		_add_ghost_part(ghost_rig, "BossShield", HellMaterials.get_cached_box_mesh(Vector3(0.14, 1.10, 0.72)), armor_mat, Vector3(-0.68, 1.28, 0.48), Vector3(0.0, 0.35, 0.0))
+		_add_ghost_part(ghost_rig, "BossShieldCrest", HellMaterials.get_cached_sphere_mesh(0.16), glow_mat, Vector3(-0.66, 1.32, 0.56))
+
+	# Signature right-hand (or dual) weapon.
+	var w_kind := str(t["weapon"])
+	match w_kind:
+		"spear", "halberd":
+			_add_ghost_part(ghost_rig, "WeaponShaft", HellMaterials.get_cached_cylinder_mesh(0.035, 0.035, 2.35), dark_mat, Vector3(0.62, 1.48, 0.44), Vector3(0.28, 0.0, -0.10))
+			_add_ghost_part(ghost_rig, "WeaponTip", HellMaterials.get_cached_cylinder_mesh(0.01, 0.14, 0.52), glow_mat, Vector3(0.70, 2.58, 0.74), Vector3(0.28, 0.0, -0.10))
+		"greatsword", "sword":
+			var blade_len := 1.75 if w_kind == "greatsword" else 1.25
+			_add_ghost_part(ghost_rig, "SwordGuard", HellMaterials.get_cached_box_mesh(Vector3(0.42, 0.08, 0.10)), dark_mat, Vector3(0.58, 1.30, 0.52))
+			_add_ghost_part(ghost_rig, "SwordBlade", HellMaterials.get_cached_box_mesh(Vector3(0.14, blade_len, 0.05)), glow_mat, Vector3(0.62, 1.30 + blade_len * 0.5, 0.62), Vector3(0.24, 0.0, -0.12))
+		"hammer", "flail":
+			_add_ghost_part(ghost_rig, "HammerShaft", HellMaterials.get_cached_cylinder_mesh(0.04, 0.04, 1.45), dark_mat, Vector3(0.62, 1.42, 0.48), Vector3(0.32, 0.0, -0.12))
+			_add_ghost_part(ghost_rig, "HammerHead", HellMaterials.get_cached_box_mesh(Vector3(0.48, 0.34, 0.34)), glow_mat, Vector3(0.68, 2.08, 0.72))
+		"staff":
+			_add_ghost_part(ghost_rig, "StaffPole", HellMaterials.get_cached_cylinder_mesh(0.04, 0.04, 2.25), dark_mat, Vector3(0.60, 1.35, 0.46), Vector3(0.15, 0.0, -0.06))
+			_add_ghost_part(ghost_rig, "StaffOrb", HellMaterials.get_cached_sphere_mesh(0.22), glow_mat, Vector3(0.66, 2.48, 0.62))
+		"claws":
+			for side in [-1.0, 1.0]:
+				_add_ghost_part(ghost_rig, "Claw_%d" % int(side + 2), HellMaterials.get_cached_box_mesh(Vector3(0.22, 0.14, 0.58)), glow_mat, Vector3(side * 0.56, 1.22, 0.62))
+		_:
+			_add_ghost_part(ghost_rig, "CleaverR", HellMaterials.get_cached_box_mesh(Vector3(0.12, 0.96, 0.28)), glow_mat, Vector3(0.62, 1.56, 0.56), Vector3(0.26, 0.0, -0.12))
+			if w_kind == "twin_cleavers":
+				_add_ghost_part(ghost_rig, "CleaverL", HellMaterials.get_cached_box_mesh(Vector3(0.12, 0.96, 0.28)), glow_mat, Vector3(-0.62, 1.56, 0.56), Vector3(0.26, 0.0, 0.12))
 
 
 func _hide_on_death() -> void:

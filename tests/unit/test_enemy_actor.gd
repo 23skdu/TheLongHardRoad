@@ -64,5 +64,11 @@ func test_boss_actor_phases_and_reward_claiming() -> void:
 	boss._build_humanoid_ghost_visual(Color.GOLD)
 	var tmp_part: MeshInstance3D = boss._add_ghost_part(boss.ghost_rig, "TmpPart", BoxMesh.new(), null, Vector3.ZERO)
 	assert_not_null(tmp_part)
+	for s in range(1, 4):
+		for l in range(1, 7):
+			var th: Dictionary = boss._boss_theme(s, l)
+			assert_true(th.has("weapon"))
+			boss._build_boss_visual(s, l)
+			assert_not_null(boss.ghost_rig)
 	boss._hide_on_death()
 	assert_false(boss.visible)
