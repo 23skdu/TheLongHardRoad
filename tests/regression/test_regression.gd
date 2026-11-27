@@ -1,6 +1,7 @@
 extends GutTest
 
-## Regression invariants for campaign progression and level routing.
+## Regression invariants for campaign progression, level routing, scene presence,
+## and Set 1 / Set 2 reward ordering.
 
 
 func test_level_progression_never_exceeds_campaign_bounds() -> void:
@@ -9,7 +10,6 @@ func test_level_progression_never_exceeds_campaign_bounds() -> void:
 		lp.advance()
 		assert_true(lp.current_set >= 1 and lp.current_set <= 3)
 		assert_true(lp.current_level >= 1 and lp.current_level <= 6)
-	# Once clamped at the last level, further advances report failure.
 	assert_false(lp.advance())
 
 
@@ -23,14 +23,29 @@ func test_game_manager_completes_only_after_final_level() -> void:
 	gm.free()
 
 
-func test_level_transition_paths_stay_within_campaign() -> void:
+func test_level_transition_paths_stay_within_campaign_and_exist_on_disk() -> void:
 	var lt = load("res://scripts/gameplay/level_transition.gd")
 	for s in range(1, 4):
 		for l in range(1, 7):
+			var cur_path: String = lt.scene_path(s, l)
+			assert_true(ResourceLoader.exists(cur_path), "Missing scene: " + cur_path)
 			var path: String = lt.next_path(s, l)
 			if s == 3 and l == 6:
 				assert_eq(path, "")
 			else:
 				assert_true(path.begins_with("res://scenes/set"))
+				assert_true(ResourceLoader.exists(path), "Missing next scene: " + path)
 	assert_eq(lt.next_path(4, 1), "")
 	assert_eq(lt.next_path(0, 3), "")
+
+
+func test_full_18_boss_campaign_rewards_yield_complete_body_gear_and_spear() -> void:
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	for s in range(1, 4):
+		for l in range(1, 7):
+			gm.apply_boss_reward(s, l)
+	assert_true(gm.all_parts_reclaimed())
+	assert_true(gm.equipment.all_equipped())
+	assert_true(gm.has_magic_spear)
+	assert_eq(gm.clues.size(), 18)
+	gm.free()
