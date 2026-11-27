@@ -62,3 +62,5 @@ func test_upgrades_catalog_valid() -> void:
 		var u := CampaignData.get_upgrade_spec(uid)
 		assert_gt(int(u["cost"]), 0)
 	assert_true(CampaignData.get_upgrade_spec("missing").is_empty())
+	assert_eq(str(CampaignData.get_past_life_relic_spec(1)["id"]), "signet_ring")
+	assert_true(CampaignData.get_past_life_relic_spec(0).is_empty())

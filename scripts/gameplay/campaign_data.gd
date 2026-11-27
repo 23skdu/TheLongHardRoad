@@ -7,6 +7,7 @@ extends RefCounted
 
 const LevelValidator := preload("res://scripts/gameplay/level_validator.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 const SET_TITLES: Dictionary = {
 	1: "Set I — Reclaiming the Body",
@@ -440,3 +441,10 @@ static func available_upgrades() -> Array[String]:
 		ids.append(str(k))
 	ids.sort()
 	return ids
+
+
+static func get_past_life_relic_spec(level_num: int) -> Dictionary:
+	var relic_id := PastLifeRelics.relic_for_set3_level(level_num)
+	if relic_id < 0:
+		return {}
+	return PastLifeRelics.get_spec(relic_id)

@@ -177,7 +177,7 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - [x] Implement ending sequence (Level 18 Final Boss `Malakor` defeat reveals
   full truth and triggers Victory screen).
 - [ ] **Set 3 Past-Life Relic Drops (Items Revealing Past Identity):**
-  - [ ] Implement `PastLifeRelics` data model, identity clues, and gameplay
+  - [x] Implement `PastLifeRelics` data model, identity clues, and gameplay
     bonuses (`scripts/gameplay/past_life_relics.gd`) with 100% unit & fuzz
     tests.
   - [ ] Configure all 6 Set 3 bosses in `CampaignData` to drop their ordered
