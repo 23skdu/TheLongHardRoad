@@ -23,6 +23,7 @@ const EnemyActor := preload("res://scripts/world/enemy_actor.gd")
 const ProjectilePool := preload("res://scripts/world/projectile_pool.gd")
 const HudOverlay := preload("res://scripts/presentation/hud_overlay.gd")
 const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
+const PlaytestTelemetry := preload("res://scripts/gameplay/playtest_telemetry.gd")
 
 signal level_completed(next_scene_path: String)
 
@@ -60,7 +61,9 @@ var _hud_dirty: bool = true
 var _last_player_cell: Vector2i = Vector2i(-1, -1)
 var _whisper_timer: float = 9.0
 var _lava_tick_timer: float = 0.0
+var _level_elapsed: float = 0.0
 var merged_wall_collider_count: int = 0
+var telemetry: RefCounted = PlaytestTelemetry.new()
 
 
 func _ready() -> void:
@@ -110,6 +113,9 @@ func build_level(
 	_hud_dirty = true
 	_last_player_cell = Vector2i(-1, -1)
 	_whisper_timer = 9.0
+	_level_elapsed = 0.0
+	if telemetry != null:
+		telemetry.begin_level(set_number, level_number)
 
 	if gm_ref != null:
 		gm_ref.set_level_position(set_number, level_number)
@@ -507,6 +513,8 @@ func interact_nearby() -> String:
 				cm["node"].visible = false
 			if gm_ref != null:
 				gm_ref.add_clue(str(cm["text"]))
+			if telemetry != null:
+				telemetry.record_clue()
 			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 				audio_ref.play_named_sfx("clue_found")
 			if hud != null:
@@ -560,6 +568,8 @@ func try_exit_level() -> String:
 			return "toll_required"
 
 	var next_scene := LevelTransition.next_path(set_number, level_number)
+	if telemetry != null:
+		telemetry.complete_level(_level_elapsed)
 	if gm_ref != null:
 		gm_ref.advance_level()
 	level_completed.emit(next_scene)
@@ -603,6 +613,8 @@ func _on_enemy_defeated(actor: Node, coin_value: int) -> void:
 				gm_ref.vitals.heal(leech)
 	if actor is Node3D:
 		spawn_world_drop("coin", (actor as Node3D).position, "%d coin(s)" % awarded_coins)
+	if telemetry != null:
+		telemetry.record_kill(awarded_coins)
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 		audio_ref.play_named_sfx("enemy_death")
 		audio_ref.play_named_sfx("coin_pickup")
@@ -627,6 +639,12 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 	if actor is Node3D:
 		var drop_kind := "past_life_relic" if is_past_life else "relic"
 		spawn_world_drop(drop_kind, (actor as Node3D).position, str(reward.get("reward_label", "Relic")))
+	if telemetry != null:
+		telemetry.record_boss_defeat(
+			str(reward.get("boss_name", "Warden")),
+			str(reward.get("reward_label", "")),
+			is_past_life
+		)
 	if player != null and player.has_method("refresh_view_model"):
 		player.refresh_view_model()
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
@@ -660,7 +678,9 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 	_refresh_hud()
 
 
-func _on_player_damaged(_info: Dictionary) -> void:
+func _on_player_damaged(info: Dictionary) -> void:
+	if telemetry != null:
+		telemetry.record_damage(float(info.get("taken", 0.0)))
 	if hud != null:
 		hud.trigger_damage_flash(0.75)
 	_hud_dirty = true
@@ -668,6 +688,8 @@ func _on_player_damaged(_info: Dictionary) -> void:
 
 
 func _on_player_died() -> void:
+	if telemetry != null:
+		telemetry.record_death()
 	if player != null and player.has_method("set_mouse_captured"):
 		player.set_mouse_captured(false)
 	if hud != null:
@@ -699,6 +721,8 @@ func _on_main_menu_requested() -> void:
 
 func _on_upgrade_purchased(upgrade_id: String) -> void:
 	if gm_ref != null and gm_ref.purchase_upgrade(upgrade_id):
+		if telemetry != null:
+			telemetry.record_upgrade(upgrade_id)
 		if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 			audio_ref.play_named_sfx("coin_pickup")
 		if hud != null:
@@ -717,6 +741,8 @@ func _on_save_requested(slot: int) -> void:
 func take_screenshot(dir_path: String = ScreenshotCapture.DEFAULT_DIR, prefix: String = "") -> Dictionary:
 	var chosen_prefix := prefix if prefix.strip_edges() != "" else "set%d_level%d" % [set_number, level_number]
 	var res: Dictionary = ScreenshotCapture.capture_viewport(get_viewport(), dir_path, chosen_prefix)
+	if telemetry != null:
+		telemetry.record_screenshot()
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 		audio_ref.play_named_sfx("ui_click")
 	if hud != null:
@@ -778,6 +804,7 @@ func _physics_process(delta: float) -> void:
 
 	if gm_ref != null and gm_ref.game_state != null and not gm_ref.game_state.is_playing():
 		return
+	_level_elapsed += maxf(0.0, delta)
 
 	var wall_fn := Callable(self, "is_world_point_wall")
 	if Input.is_action_just_pressed("attack"):

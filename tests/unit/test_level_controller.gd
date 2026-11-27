@@ -94,6 +94,10 @@ func test_interact_clues_pickups_world_drops_boss_defeat_and_exit() -> void:
 	level.player.position = level.exit_pos
 	var next_scene: String = level.try_exit_level()
 	assert_eq(next_scene, "res://scenes/set2_level2.tscn")
+	assert_eq(int(level.telemetry.totals["levels_cleared"]), 1)
+	assert_eq(int(level.telemetry.totals["clues_found"]), 1)
+	assert_eq(int(level.telemetry.totals["bosses_defeated"]), 1)
+	assert_gte(int(level.telemetry.totals["screenshots_taken"]), 2)
 
 
 func test_set_3_lava_hazards_toll_gate_and_callbacks() -> void:

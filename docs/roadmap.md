@@ -119,7 +119,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
   - [x] Level validation tooling covering indices, enclosed perimeter walls, and
     BFS reachability from spawn to boss/exit/checkpoint/shrine/clues
     (`scripts/gameplay/level_validator.gd`).
-  - [ ] Playtest telemetry collection.
+  - [x] Playtest telemetry collection (`scripts/gameplay/playtest_telemetry.gd`
+    wired into `LevelController`).
 
 ## Milestone 5 — Set 1 Bosses
 
