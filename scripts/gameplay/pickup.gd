@@ -1,13 +1,14 @@
 extends RefCounted
 
 ## Generic pickup covering coins, reclaimed body parts, Set 2 equipment
-## (including the capstone Magic Spear), and ammunition.
+## (including the capstone Magic Spear), Set 3 past-life relics, and ammunition.
 
 enum Type {
 	COIN,
 	BODY_PART,
 	EQUIPMENT,
 	AMMO,
+	RELIC,
 }
 
 var type: Type = Type.COIN
@@ -46,3 +47,6 @@ func apply_to(gm: Object) -> void:
 				if ammo_type is int and amount is int and int(amount) > 0:
 					if gm.has_method("add_ammo"):
 						gm.add_ammo(int(ammo_type), int(amount))
+		Type.RELIC:
+			if value is int and gm.has_method("reclaim_relic"):
+				gm.reclaim_relic(int(value))

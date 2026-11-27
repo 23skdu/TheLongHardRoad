@@ -19,6 +19,7 @@ const GameState := preload("res://scripts/gameplay/game_state.gd")
 const SettingsStore := preload("res://scripts/gameplay/settings_store.gd")
 const Pickup := preload("res://scripts/gameplay/pickup.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 signal state_changed
 signal reward_claimed(reward: Dictionary)
@@ -61,6 +62,7 @@ var vitals := HealthArmor.new()
 var ammo := Ammo.new()
 var shield := Shield.new()
 var magic_spear := MagicSpear.new()
+var relics := PastLifeRelics.new()
 var settings_store := SettingsStore.new()
 
 var reclaimed_parts: Array[int] = []
@@ -107,6 +109,7 @@ func reset() -> void:
 	ammo.add(Ammo.Type.CELLS, 24)
 	shield = Shield.new()
 	magic_spear = MagicSpear.new()
+	relics = PastLifeRelics.new()
 	coins = 0
 	coin_denominations = {
 		Coin.COPPER: 0,
@@ -125,7 +128,8 @@ func add_coin(denomination: Coin) -> void:
 	var val := int(denomination)
 	if val <= 0:
 		return
-	coins += val
+	var gained := int(ceil(float(val) * relics.coin_multiplier()))
+	coins += gained
 	if coin_denominations.has(val):
 		coin_denominations[val] = int(coin_denominations[val]) + 1
 	state_changed.emit()
@@ -193,15 +197,47 @@ func grant_magic_spear() -> void:
 	state_changed.emit()
 
 
+func reclaim_relic(relic_id: int) -> bool:
+	if not relics.collect(relic_id):
+		return false
+	var spec := PastLifeRelics.get_spec(relic_id)
+	var clue_text := str(spec.get("clue", ""))
+	if clue_text != "":
+		add_clue(clue_text)
+	sync_vitals_with_progression()
+	if relic_id == PastLifeRelics.Relic.FAMILY_LOCKET:
+		vitals.heal(relics.max_health_bonus())
+	elif relic_id == PastLifeRelics.Relic.ACQUITTAL_SEAL:
+		vitals.add_armor(relics.max_armor_bonus())
+	state_changed.emit()
+	return true
+
+
+func has_relic(relic_id: int) -> bool:
+	return relics.has_relic(relic_id)
+
+
+func relic_count() -> int:
+	return relics.count()
+
+
+func all_relics_reclaimed() -> bool:
+	return relics.all_collected()
+
+
 func sync_vitals_with_progression() -> void:
 	var torso_hp := 50.0 if has_part(BodyPart.TORSO) else 0.0
 	var torso_armor := 50.0 if has_part(BodyPart.TORSO) else 0.0
 	var equip_armor := equipment.armor_bonus()
 	var vit_hp := float(vitality_upgrade_level) * 20.0
-	vitals.max_health = 100.0 + torso_hp + vit_hp
-	vitals.max_armor = 100.0 + torso_armor + equip_armor
+	var relic_hp := relics.max_health_bonus()
+	var relic_armor := relics.max_armor_bonus()
+	vitals.max_health = 100.0 + torso_hp + vit_hp + relic_hp
+	vitals.max_armor = 100.0 + torso_armor + equip_armor + relic_armor
 	vitals.health = minf(vitals.health, vitals.max_health)
 	vitals.armor = minf(vitals.armor, vitals.max_armor)
+	if magic_spear != null:
+		magic_spear.cooldown = maxf(1.5, 5.0 - relics.spear_cooldown_reduction())
 
 
 func damage_upgrade_bonus() -> float:
@@ -237,7 +273,14 @@ func apply_boss_reward(set_num: int, level_num: int) -> Dictionary:
 			boots_pickup.apply_to(self)
 			var spear_pickup := Pickup.new(Pickup.Type.EQUIPMENT, "magic_spear")
 			spear_pickup.apply_to(self)
+		"relic":
+			if boss_spec.has("reward_relic"):
+				var relic_pickup := Pickup.new(Pickup.Type.RELIC, int(boss_spec["reward_relic"]))
+				relic_pickup.apply_to(self)
 		"victory":
+			if boss_spec.has("reward_relic"):
+				var final_relic := Pickup.new(Pickup.Type.RELIC, int(boss_spec["reward_relic"]))
+				final_relic.apply_to(self)
 			if game_state.is_playing():
 				game_state.transition(GameState.State.VICTORY)
 		_:
@@ -254,6 +297,8 @@ func apply_boss_reward(set_num: int, level_num: int) -> Dictionary:
 		"defeat_line": str(boss_spec.get("defeat", "")),
 		"reward_type": reward_type,
 		"reward_label": reward_label,
+		"reward_relic": int(boss_spec.get("reward_relic", -1)),
+		"relic_clue": str(boss_spec.get("relic_clue", "")),
 		"memory_fragment": memory,
 	}
 	reward_claimed.emit(result)
@@ -353,6 +398,7 @@ func to_dict() -> Dictionary:
 		},
 		"equipment": equip_map,
 		"has_magic_spear": has_magic_spear,
+		"past_life_relics": relics.to_array(),
 		"ammo": ammo_map,
 		"health": vitals.health,
 		"armor": vitals.armor,
@@ -397,6 +443,9 @@ func from_dict(data: Dictionary) -> void:
 					if item_str != "":
 						equipment.equip(slot_id as Equipment.Slot, item_str)
 	has_magic_spear = bool(data.get("has_magic_spear", false))
+	var relic_data: Variant = data.get("past_life_relics", [])
+	if relic_data is Array:
+		relics.from_array(relic_data)
 	var ammo_data: Variant = data.get("ammo", {})
 	if ammo_data is Dictionary and not ammo_data.is_empty():
 		ammo = Ammo.new()

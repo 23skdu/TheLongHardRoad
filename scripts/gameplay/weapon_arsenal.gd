@@ -166,31 +166,35 @@ func compute_damage(weapon_id: String, gm: Object) -> float:
 	var bonus_upgrade := 0.0
 	if gm != null and gm.has_method("damage_upgrade_bonus"):
 		bonus_upgrade = float(gm.damage_upgrade_bonus())
+	var relic_dmg := 0.0
+	if gm != null and "relics" in gm and gm.relics != null:
+		relic_dmg = float(gm.relics.damage_bonus())
+	var total_bonus := bonus_upgrade + relic_dmg
 	match weapon_id:
 		"left_punch":
 			var real_la: bool = gm != null and gm.has_part(gm.BodyPart.ARM_LEFT)
-			return DamageScaler.damage_for_limb(real_la) + bonus_upgrade
+			return DamageScaler.damage_for_limb(real_la) + total_bonus
 		"right_punch":
 			var real_ra: bool = gm != null and gm.has_part(gm.BodyPart.ARM_RIGHT)
-			return DamageScaler.damage_for_limb(real_ra) + bonus_upgrade
+			return DamageScaler.damage_for_limb(real_ra) + total_bonus
 		"kick":
 			var real_leg: bool = gm != null and (gm.has_part(gm.BodyPart.LEG_LEFT) or gm.has_part(gm.BodyPart.LEG_RIGHT))
-			return DamageScaler.damage_for_limb(real_leg) + bonus_upgrade
+			return DamageScaler.damage_for_limb(real_leg) + total_bonus
 		"gladius":
 			var w_gladius: Weapon = weapons["gladius"]
 			var eq_bonus := 0.0
 			if gm != null and gm.equipment != null:
 				eq_bonus = gm.equipment.damage_bonus()
 			var limb_boost := 10.0 if (gm != null and gm.has_part(gm.BodyPart.ARM_RIGHT)) else 0.0
-			return w_gladius.damage + eq_bonus + limb_boost + bonus_upgrade
+			return w_gladius.damage + eq_bonus + limb_boost + total_bonus
 		"magic_spear":
 			var spear_dmg := 50.0
 			if gm != null and gm.magic_spear != null:
 				spear_dmg = gm.magic_spear.damage
-			return spear_dmg + bonus_upgrade
+			return spear_dmg + total_bonus
 		_:
 			var w: Weapon = weapons[weapon_id]
-			return w.damage + bonus_upgrade
+			return w.damage + total_bonus
 
 
 func tick(delta: float, gm: Object = null) -> void:

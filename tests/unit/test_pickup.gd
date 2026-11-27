@@ -3,6 +3,7 @@ extends GutTest
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const Ammo := preload("res://scripts/gameplay/ammo.gd")
 const Pickup := preload("res://scripts/gameplay/pickup.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 
 func test_coin_pickup() -> void:
@@ -71,3 +72,14 @@ func test_apply_to_null_target_is_safe() -> void:
 	var pickup = Pickup.new(Pickup.Type.COIN, 5)
 	pickup.apply_to(null)
 	assert_eq(pickup.value, 5)
+
+
+func test_past_life_relic_pickup_and_malformed_ignored() -> void:
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	Pickup.new(Pickup.Type.RELIC, PastLifeRelics.Relic.SIGNET_RING).apply_to(gm)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.SIGNET_RING))
+	assert_eq(gm.relic_count(), 1)
+	Pickup.new(Pickup.Type.RELIC, "invalid").apply_to(gm)
+	Pickup.new(Pickup.Type.RELIC, 999).apply_to(gm)
+	assert_eq(gm.relic_count(), 1)
+	gm.free()

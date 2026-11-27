@@ -188,7 +188,7 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
     - [x] Level 16 (`Inquisitor Vael`): Blood-Stained Tribunal Writ.
     - [x] Level 17 (`Dread-Seraph Ignis`): Silver Acquittal Seal.
     - [x] Level 18 (`Malakor`): Broken Shackles of False Condemnation.
-  - [ ] Wire `Pickup.Type.RELIC`, `GameManager` relic tracking/save
+  - [x] Wire `Pickup.Type.RELIC`, `GameManager` relic tracking/save
     persistence, and combat/vitals/spear bonuses (`pickup.gd`,
     `game_manager.gd`, `weapon_arsenal.gd`).
   - [ ] Wire Set 3 world relic drops, lava fire resistance, medallion armor

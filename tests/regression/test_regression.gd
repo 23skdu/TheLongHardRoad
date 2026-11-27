@@ -47,5 +47,6 @@ func test_full_18_boss_campaign_rewards_yield_complete_body_gear_and_spear() -> 
 	assert_true(gm.all_parts_reclaimed())
 	assert_true(gm.equipment.all_equipped())
 	assert_true(gm.has_magic_spear)
-	assert_eq(gm.clues.size(), 18)
+	assert_true(gm.all_relics_reclaimed())
+	assert_eq(gm.clues.size(), 24)
 	gm.free()

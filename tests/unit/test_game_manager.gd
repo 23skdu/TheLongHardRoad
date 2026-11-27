@@ -3,6 +3,7 @@ extends GutTest
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const Ammo := preload("res://scripts/gameplay/ammo.gd")
 const SaveData := preload("res://scripts/gameplay/save_data.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 var gm: Node
 
@@ -197,3 +198,45 @@ func test_reset_clears_coins() -> void:
 	gm.add_coin(gm.Coin.GOLD)
 	gm.reset()
 	assert_eq(gm.coin_count(), 0)
+
+
+func test_past_life_relics_boss_rewards_bonuses_and_persistence() -> void:
+	assert_eq(gm.relic_count(), 0)
+	assert_false(gm.all_relics_reclaimed())
+	assert_false(gm.reclaim_relic(999))
+
+	var r13: Dictionary = gm.apply_boss_reward(3, 1)
+	assert_eq(int(r13["reward_relic"]), PastLifeRelics.Relic.SIGNET_RING)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.SIGNET_RING))
+	gm.add_coin(gm.Coin.GOLD)
+	assert_eq(gm.coin_count(), 30)
+
+	gm.apply_boss_reward(3, 2)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.BRONZE_MEDALLION))
+
+	gm.apply_boss_reward(3, 3)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.FAMILY_LOCKET))
+	assert_eq(gm.vitals.max_health, 125.0)
+
+	gm.apply_boss_reward(3, 4)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.TRIBUNAL_WRIT))
+	assert_almost_eq(gm.magic_spear.cooldown, 3.75, 0.001)
+
+	gm.apply_boss_reward(3, 5)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.ACQUITTAL_SEAL))
+	assert_eq(gm.vitals.max_armor, 125.0)
+
+	gm.apply_boss_reward(3, 6)
+	assert_true(gm.has_relic(PastLifeRelics.Relic.BROKEN_SHACKLES))
+	assert_eq(gm.relic_count(), 6)
+	assert_true(gm.all_relics_reclaimed())
+	assert_false(gm.reclaim_relic(PastLifeRelics.Relic.SIGNET_RING))
+
+	var snap: Dictionary = gm.to_dict()
+	var clone = load("res://scripts/autoload/game_manager.gd").new()
+	clone.from_dict(snap)
+	assert_true(clone.all_relics_reclaimed())
+	assert_eq(clone.vitals.max_health, 125.0)
+	assert_eq(clone.vitals.max_armor, 125.0)
+	assert_almost_eq(clone.magic_spear.cooldown, 3.75, 0.001)
+	clone.free()

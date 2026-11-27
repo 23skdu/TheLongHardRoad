@@ -4,6 +4,7 @@ const WeaponArsenal := preload("res://scripts/gameplay/weapon_arsenal.gd")
 const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
 const Ammo := preload("res://scripts/gameplay/ammo.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
+const PastLifeRelics := preload("res://scripts/gameplay/past_life_relics.gd")
 
 var gm: Node
 var arsenal: RefCounted
@@ -85,3 +86,16 @@ func test_attach_ammo_and_build_weapons() -> void:
 	arsenal.attach_ammo(fresh_ammo)
 	assert_eq(arsenal.weapons["pistol"].ammo, fresh_ammo)
 	assert_eq(arsenal.compute_damage("unknown", gm), 0.0)
+
+
+func test_tribunal_writ_relic_boosts_damage_and_spear_cooldown() -> void:
+	gm.grant_magic_spear()
+	var base_punch: float = arsenal.compute_damage("left_punch", gm)
+	var base_spear: float = arsenal.compute_damage("magic_spear", gm)
+	gm.reclaim_relic(PastLifeRelics.Relic.TRIBUNAL_WRIT)
+	assert_eq(arsenal.compute_damage("left_punch", gm), base_punch + 10.0)
+	assert_eq(arsenal.compute_damage("magic_spear", gm), base_spear + 10.0)
+	assert_true(arsenal.select_weapon("magic_spear", gm))
+	assert_true(bool(arsenal.try_fire(gm)["fired"]))
+	arsenal.tick(3.8, gm)
+	assert_true(bool(arsenal.try_fire(gm)["fired"]))
