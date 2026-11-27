@@ -23,12 +23,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq make curl
+          apt-get install -y -qq make curl unzip python3 python3-venv python3-pip
+          python3 -m venv venv
+          touch venv/.gdignore
+          venv/bin/python3 -m pip install -r scripts/requirements.txt
 
       - name: Install Godot export templates
         run: |
@@ -36,11 +39,13 @@ jobs:
           cp -a /root/.local/share/godot/export_templates/4.7.2.stable \
             "$HOME/.local/share/godot/export_templates/4.7.2.stable"
 
-      - name: Build web export
-        run: make build-web GIT_SHA="$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+      - name: Build and smoke-test web export
+        run: |
+          make build-web GIT_SHA="$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+          make smoke-web
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: build/web
 
@@ -55,4 +60,4 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
