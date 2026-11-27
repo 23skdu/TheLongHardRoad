@@ -1,0 +1,84 @@
+extends GutTest
+
+const HudOverlay := preload("res://scripts/presentation/hud_overlay.gd")
+const GameManagerScript := preload("res://scripts/autoload/game_manager.gd")
+const AudioManagerScript := preload("res://scripts/autoload/audio_manager.gd")
+const MazeGenerator := preload("res://scripts/gameplay/maze_generator.gd")
+
+var gm: Node
+var audio: Node
+var hud: CanvasLayer
+
+
+func before_each() -> void:
+	gm = GameManagerScript.new()
+	audio = AudioManagerScript.new()
+	hud = HudOverlay.new()
+	add_child_autofree(gm)
+	add_child_autofree(audio)
+	add_child_autofree(hud)
+	hud.setup_hud(gm, audio)
+
+
+func test_hud_updates_vitals_boss_minimap_and_banners() -> void:
+	gm.add_coin(gm.Coin.GOLD)
+	gm.reclaim_part(gm.BodyPart.LEG_LEFT)
+	gm.grant_magic_spear()
+	hud.update_hud(1, 1, "Weapon: Magic Spear", "Marrow-Thief Cael", 45.0, 90.0)
+	assert_true(hud.boss_bar.visible)
+	assert_true(hud.coin_label.text.contains("25"))
+	assert_true(hud.parts_label.text.contains("1/6"))
+	assert_true(hud.equipment_label.text.contains("magic_spear"))
+
+	var maze := MazeGenerator.generate(1, 1)
+	hud.set_minimap_data(maze["grid"], maze["spawn"], maze["boss_cell"])
+	assert_true(hud.minimap_panel.draw.is_connected(hud._draw_minimap))
+	assert_eq(hud.minimap_player_cell, maze["spawn"])
+	assert_eq(hud.minimap_boss_cell, maze["boss_cell"])
+	hud.show_banner("Memory Unlocked", 3.0)
+	assert_eq(hud.banner_label.text, "Memory Unlocked")
+	hud.trigger_damage_flash(0.9)
+	assert_almost_eq(hud.damage_flash_alpha, 0.9, 0.001)
+
+
+func test_modals_accessibility_and_settings_sliders() -> void:
+	hud.toggle_pause(true)
+	assert_true(hud.pause_panel.visible)
+	hud.toggle_settings(true)
+	assert_true(hud.settings_panel.visible)
+	gm.add_clue("Clue A")
+	hud.toggle_codex(true)
+	assert_true(hud.codex_panel.visible)
+	assert_true(hud.codex_text.text.contains("Clue A"))
+	hud.toggle_shrine(true)
+	assert_true(hud.shrine_panel.visible)
+	hud.show_death_screen()
+	assert_true(hud.death_panel.visible)
+	hud.show_victory_screen("Escaped Hell!")
+	assert_true(hud.victory_panel.visible)
+	hud.hide_all_modals()
+	assert_false(hud.victory_panel.visible)
+
+	hud._on_music_slider_changed(0.6)
+	hud._on_sfx_slider_changed(0.4)
+	hud._on_colorblind_toggled(true)
+	hud._on_text_scale_changed(1.25)
+	assert_true(hud.colorblind_enabled)
+	assert_almost_eq(hud.text_scale_factor, 1.25, 0.001)
+	hud.apply_settings({"colorblind": false, "text_scale": 1.0, "music_volume": 0.9, "sfx_volume": 0.8})
+	assert_false(hud.colorblind_enabled)
+
+	# Cover internal builders idempotently.
+	hud.build_ui()
+	var lbl: Label = hud._make_label("Tmp", "x")
+	assert_not_null(lbl)
+	lbl.free()
+	var modal: VBoxContainer = hud._make_modal("TmpModal", "Tmp")
+	var btn: Button = hud._add_button(modal, "TmpBtn", "Ok", func() -> void: pass)
+	assert_not_null(btn)
+	hud._build_pause_panel()
+	hud._build_settings_panel()
+	hud._build_codex_panel()
+	hud._build_shrine_panel()
+	hud._build_death_panel()
+	hud._build_victory_panel()

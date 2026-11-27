@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/main_menu.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/main_menu_bg.png" id="2"]
 [ext_resource type="Shader" path="res://shaders/flames.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://assets/icon.png" id="4"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
 shader = ExtResource("3")
@@ -28,6 +29,21 @@ texture = ExtResource("2")
 expand_mode = 1
 stretch_mode = 6
 
+[node name="SkullEmblem" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -96.0
+offset_top = -250.0
+offset_right = 96.0
+offset_bottom = -58.0
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Title" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 8
@@ -35,9 +51,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -200.0
+offset_left = -220.0
 offset_top = -40.0
-offset_right = 200.0
+offset_right = 220.0
 offset_bottom = 0.0
 text = "The Long Hard Road"
 horizontal_alignment = 1
@@ -49,8 +65,8 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -60.0
+offset_left = -80.0
 offset_top = 20.0
-offset_right = 60.0
+offset_right = 80.0
 offset_bottom = 60.0
 text = "Descend"
