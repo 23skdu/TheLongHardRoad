@@ -288,13 +288,14 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 ## Milestone 14 — Testing (100% Godot & Python Gates)
 
 - [x] GUT installed via `make deps`.
-- [x] Unit tests for all 33 core scripts (`tests/unit`).
+- [x] Unit tests for all 38 core scripts (`tests/unit`).
 - [x] Integration tests (`tests/integration/test_flow.gd`) covering main menu,
   all 18 scenes, Set 1 boss reclamation, Level 12 Big Boss + Magic Spear, and
   Level 18 Final Boss victory.
-- [x] Fuzz tests for all 33 core scripts (`tests/fuzz`) — enforced by
+- [x] Fuzz tests for all 38 core scripts (`tests/fuzz`) — enforced by
   `make check-fuzz-coverage`.
-- [x] Regression tests (`tests/regression/test_regression.gd`).
+- [x] Regression tests (`tests/regression/test_regression.gd` and
+  `tests/regression/test_balance_and_accessibility.gd`).
 - [x] Python utility tests at **100%** statement coverage — enforced by
   `make test-python-cov` (`coverage report --fail-under=100`).
 - [x] Orphan/memory-leak guard in CI (`make check-orphans`: 0 unreleased objects).
@@ -322,7 +323,8 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 - [ ] Android/iOS (optional).
 - [x] GitHub Pages deployment workflow (`.github/workflows/deploy-pages.yml`)
   running `make build-web` and `make smoke-web` with SHA-pinned actions.
-- [ ] Release notes and versioning (`config/version=0.1.0`, no changelog).
+- [x] Release notes and versioning (`config/version=1.0.0`, `CHANGELOG.md`,
+  `README.md`).
 - Subtasks:
   - [x] Export template setup in CI (`ci.yml` and `deploy-pages.yml`).
   - [x] Smoke test exported Web build (`make smoke-web`).
@@ -555,10 +557,7 @@ and high-resolution icon/favicon requirements.
    - Zero memory leaks: `make check-orphans` reports 0 unreleased objects across
      the entire 63-script / 222-test GUT suite.
 
-### Remaining non-blocking items (polish & release)
+### Remaining optional/upstream items (post-v1.0.0)
 
-1. Human playtest difficulty tuning, shader/LOD GPU profiling, and formal
-   accessibility audit (M16).
-2. Optional Windows, macOS, and mobile export presets plus SBOM/release-notes
-   automation (M0/M15).
-3. Upstream GDScript line/branch coverage tooling (M14).
+1. Optional Android/iOS mobile ports (M15).
+2. Upstream Godot 4.7 GDScript line/branch coverage plugin (M14).

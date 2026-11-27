@@ -88,9 +88,9 @@ static func read_git_head_sha(repo_root: String = "") -> String:
 
 
 static func load_build_info(json_path: String = BUILD_INFO_PATH, repo_root: String = "") -> Dictionary:
-	var fallback_ver := sanitize_token(str(ProjectSettings.get_setting("application/config/version", "0.1.0")), 24)
+	var fallback_ver := sanitize_token(str(ProjectSettings.get_setting("application/config/version", "1.0.0")), 24)
 	if fallback_ver == "":
-		fallback_ver = "0.1.0"
+		fallback_ver = "1.0.0"
 	var version := fallback_ver
 	var commit_sha := ""
 
@@ -118,9 +118,9 @@ static func load_build_info(json_path: String = BUILD_INFO_PATH, repo_root: Stri
 
 
 static func format_display(info: Dictionary) -> String:
-	var ver := sanitize_token(str(info.get("version", "0.1.0")), 24)
+	var ver := sanitize_token(str(info.get("version", "1.0.0")), 24)
 	if ver == "":
-		ver = "0.1.0"
+		ver = "1.0.0"
 	if not ver.begins_with("v"):
 		ver = "v" + ver
 	var sha_raw := str(info.get("commit_sha", "dev")).strip_edges().to_lower()

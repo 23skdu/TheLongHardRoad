@@ -75,4 +75,4 @@ func test_load_build_info_from_json_and_git_fallbacks() -> void:
 
 	# Bounded read rejects missing or oversized files.
 	assert_eq(BuildInfo._read_bounded_text("user://does_not_exist_12345.json", 64), "")
-	assert_eq(BuildInfo.format_display({"version": "", "commit_sha": "not-a-sha"}), "v0.1.0 (dev)")
+	assert_eq(BuildInfo.format_display({"version": "", "commit_sha": "not-a-sha"}), "v1.0.0 (dev)")

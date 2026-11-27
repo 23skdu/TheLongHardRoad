@@ -260,7 +260,7 @@ lint-gd:
 lint-docs:
 	@if [ -n "$(MARKDOWNLINT)" ]; then \
 		echo "Running markdownlint..."; \
-		$(MARKDOWNLINT) README.md CONTRIBUTING.md SECURITY.md docs/*.md; \
+		$(MARKDOWNLINT) README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md docs/*.md; \
 	else \
 		echo "markdownlint not found; skipping Markdown lint."; \
 	fi

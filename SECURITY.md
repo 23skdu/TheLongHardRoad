@@ -7,7 +7,7 @@ GitHub Pages.
 
 | Version | Supported |
 | ------- | --------- |
-| `main` (`0.1.x`) | Yes |
+| `main` (`1.0.x`) | Yes |
 
 ## Reporting a Vulnerability
 
