@@ -58,7 +58,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 - [ ] Implement projectile weapons (rocket, plasma).
 - [ ] Implement weapon switching (gated by reclaimed arms and equipment).
 - [ ] Implement ammo and reload system.
-- [ ] Implement damage, health, and armor.
+- [x] Implement damage, health, and armor.
 - [ ] Implement enemy AI (pathfinding, attack patterns).
 - [ ] Implement at least 6 enemy types (imps, cacodemons, etc.).
 - Subtasks:
@@ -89,7 +89,7 @@ milestones with subtasks. Status legend: `[ ]` not started, `[~]` in progress,
 ## Milestone 6 — Set 2: Memory and Equipment (Levels 7-12)
 
 - [ ] Implement memory/identity system (clues unlock memory fragments).
-- [ ] Implement equipment inventory and slots.
+- [x] Implement equipment inventory and slots.
 - [ ] Equipment pickups per level:
   - [ ] Level 7: short gladius sword.
   - [ ] Level 8: shield.
