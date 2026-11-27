@@ -11,6 +11,7 @@ func before_each() -> void:
 func test_nodes_created() -> void:
 	assert_not_null(am.music_player)
 	assert_not_null(am.sfx_player)
+	assert_not_null(am.ambient_player)
 	assert_ne(am.music_player, am.sfx_player)
 
 
@@ -40,3 +41,20 @@ func test_stop_music() -> void:
 	am.play_music(AudioStreamGenerator.new())
 	am.stop_music()
 	assert_false(am.music_player.playing)
+
+
+func test_named_sfx_set_music_intensity_and_ambient() -> void:
+	assert_true(am.play_named_sfx("punch"))
+	assert_false(am.play_named_sfx("unknown_sfx"))
+	am.play_set_music(2, am.Intensity.CALM)
+	assert_not_null(am.music_player.stream)
+	assert_almost_eq(am.music_player.pitch_scale, 1.0, 0.001)
+	am.set_intensity(am.Intensity.COMBAT)
+	assert_almost_eq(am.music_player.pitch_scale, 1.08, 0.001)
+	am.set_intensity(am.Intensity.BOSS)
+	assert_almost_eq(am.music_player.pitch_scale, 1.18, 0.001)
+	am._apply_intensity_pitch()
+	assert_true(am.start_ambient_sfx("flame_ambience"))
+	assert_false(am.start_ambient_sfx("does_not_exist"))
+	am.stop_ambient_sfx()
+	assert_false(am.ambient_player.playing)
