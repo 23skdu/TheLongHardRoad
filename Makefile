@@ -36,6 +36,8 @@ endif
 BUILD_DIR     ?= build
 WEB_DIR       ?= $(BUILD_DIR)/web
 LINUX_DIR     ?= $(BUILD_DIR)/linux
+WINDOWS_DIR   ?= $(BUILD_DIR)/windows
+MACOS_DIR     ?= $(BUILD_DIR)/macos
 
 PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/serve_web.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
@@ -44,7 +46,7 @@ GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 	test test-run test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
 	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
 	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets deadcode install-hooks \
-	build build-web build-linux build-all smoke-web serve-web \
+	build build-web build-linux build-windows build-macos build-all smoke-web serve-web \
 	clean clean-all
 
 all: check
@@ -375,6 +377,16 @@ build-linux: check-godot templates prep-build import
 	@mkdir -p "$(LINUX_DIR)"
 	"$(GODOT)" --headless --export-release "Linux" "$(LINUX_DIR)/TheLongHardRoad.x86_64"
 	@echo "Linux build exported to $(LINUX_DIR)/"
+
+build-windows: check-godot templates prep-build import
+	@mkdir -p "$(WINDOWS_DIR)"
+	"$(GODOT)" --headless --export-release "Windows Desktop" "$(WINDOWS_DIR)/TheLongHardRoad.exe"
+	@echo "Windows build exported to $(WINDOWS_DIR)/"
+
+build-macos: check-godot templates prep-build import
+	@mkdir -p "$(MACOS_DIR)"
+	"$(GODOT)" --headless --export-release "macOS" "$(MACOS_DIR)/TheLongHardRoad.zip"
+	@echo "macOS build exported to $(MACOS_DIR)/"
 
 build-all: build-web build-linux
 

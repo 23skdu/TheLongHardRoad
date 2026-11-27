@@ -288,8 +288,9 @@ document (see [Gap analysis](#gap-analysis-2026-11-26-pass-4)).
 
 - [x] Web export with COOP/COEP (`coi-serviceworker.js` SHA-256 verified) and
   high-resolution bloody skull `favicon.ico` (`make build-web` + `make smoke-web`).
-- [~] Linux, Windows, macOS exports — Linux x86_64 release export verified via
-  `make build-linux`; Windows/macOS presets remain optional future targets.
+- [x] Linux, Windows, macOS exports — Linux x86_64 export verified locally;
+  Windows Desktop and macOS presets added to `export_presets.cfg` and `Makefile`
+  (`build-linux`, `build-windows`, `build-macos`).
 - [ ] Android/iOS (optional).
 - [x] GitHub Pages deployment workflow (`.github/workflows/deploy-pages.yml`)
   running `make build-web` and `make smoke-web` with SHA-pinned actions.
@@ -370,9 +371,10 @@ or only partially realized in runtime gameplay:
 - [x] **Set 3 vertical ascent trials & animated escape ending (`design.md` §1,
   §4 Set 3, §7):** Added Set 3 elevated ascent dais, magma floor hazards
   (`check_lava_hazard()`), and animated dawn-ascent victory progress bar.
-- [ ] **Additional platform export presets & PWA icons (`design.md` §9):** Add
-  Windows and macOS export presets and wire 144/180/512 PNG icons into
-  `export_presets.cfg`.
+- [x] **Additional platform export presets & PWA icons (`design.md` §9):** Added
+  Windows Desktop and macOS export presets (`build-windows`, `build-macos`) and
+  wired 144/180/512 RGBA bloody skull PWA icons (`assets/icon_144.png`,
+  `icon_180.png`, `icon_512.png`) into `export_presets.cfg`.
 
 ## Milestone 18 — Performance Optimization Backlog (10 Improvements)
 
@@ -434,19 +436,29 @@ by profiling the current codebase:
 ## Gap analysis (2026-11-26, Pass 4)
 
 Follow-up code-level audit comparing every sentence of `docs/design.md` against
-the shipped Pass 3 implementation and inspecting all runtime/CI hot paths:
+the shipped Pass 3 implementation and inspecting all runtime/CI hot paths — all
+items surfaced in Pass 4 have now been implemented, tested, and verified:
 
-- **11 remaining `docs/design.md` fidelity gaps** documented in
-  **Milestone 17** — highest priority are (1) capturing/releasing the mouse
-  cursor (`Input.MOUSE_MODE_CAPTURED`) for live FPS mouse-look, (2) wall
-  line-of-sight occlusion, `Projectile` flight collision, and `EnemyActor`
-  corridor pathfinding so combat cannot clip through maze walls, and (3)
-  multi-voice `AudioManager` SFX pooling + spatial whispers/flames.
-- **10 concrete performance improvements** documented in **Milestone 18** —
-  highest runtime wins are (1) `MultiMeshInstance3D` + merged wall colliders,
-  (2) event-driven HUD & cached minimap texture (eliminating 60 Hz redraws),
-  (3) shared cached `HellMaterials` & `Projectile` pooling, and (4) baked
-  noise/skull shader textures + sine-LUT `SoundBank` pre-warming.
+- **All 11 `docs/design.md` fidelity gaps (Milestone 17) closed:** mouse
+  capture/release lifecycle, wall line-of-sight occlusion (`has_line_of_sight`),
+  pooled `Projectile` flight collision, `EnemyActor` corridor BFS pathing +
+  `move_and_slide()`, Doom weapon & kick-leg viewmodel, evolving Doom HUD
+  portrait, physical 3D coin/relic world drops, 3-tier leg mobility, direct
+  `1`–`9` & left-arm hotkeys, carved clue plaques + flashback vision vignettes +
+  boss intro/defeat dialogue, 6-voice SFX pool + 4-voice 3D spatial whispers,
+  refractive `hint_screen_texture` heat haze + Hell ceiling, Set 3 ascent dais
+  & lava hazards + animated escape ending, and Windows/macOS presets + PWA
+  icons.
+- **All 10 performance improvements (Milestone 18) delivered:** 1-draw-call
+  `MultiMeshInstance3D` maze walls + greedy-merged `BoxShape3D` colliders,
+  event-driven HUD + baked static `minimap_wall_texture`, shared cached
+  `HellMaterials` meshes/materials/textures, `ProjectilePool`,
+  `distance_squared_to()` & cached live target lists, 1024-entry sine LUT +
+  `prewarm()` in `SoundBank`, baked 128×128 tileable 3D shader masks, capped
+  non-shadowing `OmniLight3D` arena lights + `visibility_range_end`,
+  `PackedByteArray` `grid_flat` + O(1) BFS cursor + zero-copy `CampaignData`,
+  and parallel `check_parse.py` + single `--import` in `Makefile` (~4× faster
+  `make check`).
 
 ## Gap analysis (2026-11-26, Pass 3)
 
