@@ -336,6 +336,124 @@ class TestScripts(unittest.TestCase):
 			self.assertEqual(generate_sbom.main(), 0)
 		self.assertTrue(os.path.isfile(main_out))
 
+	def test_check_gd_coverage_all_branches(self):
+		import json
+		import check_gd_coverage as gdc
+
+		# Comment stripping, bracket counting, and tab indentation helpers.
+		self.assertEqual(gdc.strip_inline_comment("var s = 'a\\'#b' # tail").strip(), "var s = 'a\\'#b'")
+		self.assertEqual(gdc.strip_inline_comment('var d = "x\\"#y"'), 'var d = "x\\"#y"')
+		self.assertEqual(gdc.bracket_delta("foo('(\\')', \"{\\\"}\", [1])"), 0)
+		self.assertEqual(gdc.leading_tabs("\t\tpass"), 2)
+
+		# Instrument complex GDScript covering triple strings, multi-line sigs,
+		# branches (if/elif/while), multi-line elif, else, match arms, continuations.
+		sample = (
+			'extends RefCounted\n'
+			'var top := 1\n'
+			'"""\n'
+			'block doc\n'
+			'"""\n'
+			'static func f(\n'
+			'\tx: int,\n'
+			') -> int:\n'
+			'\tvar a := 1 + \\\n'
+			'\t\t2\n'
+			'\tif x > 0: # positive\n'
+			'\t\ta += x\n'
+			'\telif x < -5:\n'
+			'\t\ta -= 1\n'
+			'\telif (\n'
+			'\t\tx == 0\n'
+			'\t):\n'
+			'\t\ta += 0\n'
+			'\telse:\n'
+			'\t\ta = 0\n'
+			'\twhile a > 10:\n'
+			'\t\ta -= 1\n'
+			'\tmatch a:\n'
+			'\t\t1:\n'
+			'\t\t\treturn 1\n'
+			'\t\t_:\n'
+			'\t\t\ta += 1\n'
+			'\treturn a\n'
+			'const END := 0\n'
+		)
+		inst, exec_lines, branch_lines = gdc.instrument_gdscript(sample, 0)
+		self.assertIn("if GdCov.b(0, ", inst)
+		self.assertIn("elif GdCov.b(0, ", inst)
+		self.assertIn("while GdCov.b(0, ", inst)
+		self.assertIn("GdCov.h(0, ", inst)
+		self.assertGreater(len(exec_lines), 5)
+		self.assertEqual(len(branch_lines), 3)
+
+		# Missing scripts dir -> empty list & run_coverage returns 1.
+		self.assertEqual(gdc.collect_core_scripts(self.tmpdir), [])
+		self.assertEqual(gdc.run_coverage(self.tmpdir), 1)
+
+		# Populate synthetic project layout for staging + mocked runner tests.
+		self._write("project.godot", "[application]\n")
+		self._write("build/ignored.txt", "skip")
+		self._write("assets/icon.png", "png")
+		self._write("scripts/notes.txt", "ignore")
+		self._write("scripts/run_tests.gd", "extends SceneTree\n")
+		self._write("scripts/testing/gut_orphan_guard.gd", "extends GutHookScript\n")
+		self._write("scripts/gameplay/demo.gd", "extends RefCounted\nfunc ok(v: bool) -> int:\n\tif v:\n\t\treturn 1\n\treturn 0\n")
+		core = gdc.collect_core_scripts(self.tmpdir)
+		self.assertEqual(core, ["scripts/gameplay/demo.gd"])
+
+		class FakeProc:
+			def __init__(self, rc):
+				self.returncode = rc
+
+		# Import failure path.
+		self.assertEqual(gdc.run_coverage(self.tmpdir, runner=lambda *a, **k: FakeProc(1)), 1)
+
+		# GUT execution failure path.
+		calls = {"n": 0}
+		def fail_on_gut(*_a, **_k):
+			calls["n"] += 1
+			return FakeProc(0 if calls["n"] == 1 else 1)
+		self.assertEqual(gdc.run_coverage(self.tmpdir, runner=fail_on_gut), 1)
+
+		# Low line coverage failure, low branch coverage failure, and full pass + LCOV/JSON output.
+		def make_hit_runner(lines_list, branches_list):
+			def _run(cmd, **_kwargs):
+				if "--import" in cmd:
+					return FakeProc(0)
+				out_p = _kwargs["env"]["TLHR_GDCOV_OUT"]
+				with open(out_p, "w", encoding="utf-8") as fh:
+					json.dump({"lines": lines_list, "branches": branches_list}, fh)
+				return FakeProc(0)
+			return _run
+
+		self.assertEqual(gdc.run_coverage(self.tmpdir, min_line_pct=90.0, runner=make_hit_runner([], [])), 1)
+		self.assertEqual(
+			gdc.run_coverage(self.tmpdir, min_line_pct=50.0, min_branch_pct=90.0, runner=make_hit_runner(["0:3", "0:4", "0:5"], ["0:3:T"])),
+			1,
+		)
+		lcov_out = os.path.join(self.tmpdir, "cov_out", "gd.lcov")
+		json_out = os.path.join(self.tmpdir, "cov_out", "gd.json")
+		self.assertEqual(
+			gdc.run_coverage(
+				self.tmpdir,
+				min_line_pct=80.0,
+				min_branch_pct=80.0,
+				lcov_path=lcov_out,
+				json_path=json_out,
+				runner=make_hit_runner(["0:3", "0:4", "0:5"], ["0:3:T", "0:3:F"]),
+			),
+			0,
+		)
+		self.assertTrue(os.path.isfile(lcov_out))
+		self.assertTrue(os.path.isfile(json_out))
+		with open(lcov_out, encoding="utf-8") as fh:
+			self.assertIn("BRDA:3,0,0,1", fh.read())
+
+		with mock.patch.object(gdc, "run_coverage", return_value=0) as mocked:
+			self.assertEqual(gdc.main(), 0)
+			mocked.assert_called_once()
+
 
 if __name__ == "__main__":
 	unittest.main()

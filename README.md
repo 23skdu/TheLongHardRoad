@@ -58,8 +58,11 @@ Requires Godot `4.7.2` and Python `3.10+`:
 ```bash
 make deps deps-python   # install GUT + Python dev tools into venv/
 make run                # launch the game locally
-make check              # full CI gate (lint, security, 100% coverage, GUT)
+make check              # full CI gate (lint, security, 100% + line/branch cov)
+make gd-coverage        # export GDScript line/branch LCOV & JSON in build/
 make build-web          # export Web build + CycloneDX 1.5 SBOM
+make build-android      # export Android arm64 APK (with touch controls)
+make build-ios          # export iOS arm64 IPA (with touch controls)
 make smoke-web          # verify Web artifacts, CSP, SRI, favicon, SBOM
 make serve-web          # preview locally at http://127.0.0.1:8080
 ```

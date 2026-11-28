@@ -219,7 +219,9 @@ labyrinth across all **18 levels** (Sets 1, 2, and 3):
 
 - **Engine:** Godot 4.7.2 (Forward Plus rendering).
 - **Testing:** 100% Godot script, function, and fuzz coverage via GUT (with
-  0-orphan memory leak enforcement) plus 100% Python utility statement coverage.
+  0-orphan memory leak enforcement), runtime GDScript line and branch coverage
+  (`make check-gd-coverage` / LCOV), and 100% Python utility statement coverage.
 - **Quality gates:** DevSecOps practices — CI verification, linting, dead-code
   checks, layout checks, and coverage gates (see `docs/roadmap.md`).
-- **Targets:** Web, Linux, and additional platforms via export presets.
+- **Targets:** Web, Linux, Windows, macOS, Android, and iOS export presets with
+  keyboard/mouse, gamepad, and mobile virtual touch controls.

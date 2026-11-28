@@ -41,15 +41,17 @@ WEB_DIR       ?= $(BUILD_DIR)/web
 LINUX_DIR     ?= $(BUILD_DIR)/linux
 WINDOWS_DIR   ?= $(BUILD_DIR)/windows
 MACOS_DIR     ?= $(BUILD_DIR)/macos
+ANDROID_DIR   ?= $(BUILD_DIR)/android
+IOS_DIR       ?= $(BUILD_DIR)/ios
 
-PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_parse.py scripts/check_security.py scripts/generate_sbom.py scripts/serve_web.py tests/python/test_scripts.py
+PYTHON_SCRIPTS := scripts/check_bg.py scripts/check_coverage.py scripts/check_deadcode.py scripts/check_func_coverage.py scripts/check_fuzz_coverage.py scripts/check_gd_coverage.py scripts/check_parse.py scripts/check_security.py scripts/generate_sbom.py scripts/serve_web.py tests/python/test_scripts.py
 GUT_ORPHAN_GUARD := res://scripts/testing/gut_orphan_guard.gd
 
 .PHONY: all help ci check check-godot deps deps-python install-gut templates install-templates build-info prep-build import run editor lsp \
 	test test-run test-unit test-integration test-fuzz test-regression test-runner test-scripts test-python test-python-cov \
 	lint lint-gd lint-python lint-docs lint-workflows analyze brew-deps fmt fmt-check \
-	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets check-security deadcode install-hooks \
-	build build-web build-linux build-windows build-macos build-all sbom smoke-web serve-web \
+	check-assets check-coverage check-unit-coverage check-fuzz-coverage check-func-coverage check-gd-coverage check-gd-coverage-only gd-coverage check-parse check-parse-only check-orphans check-orphans-only check-layout check-secrets check-security deadcode install-hooks \
+	build build-web build-linux build-windows build-macos build-android build-ios build-all sbom smoke-web serve-web \
 	clean clean-all
 
 all: check
@@ -91,6 +93,8 @@ help:
 	@echo "  check-unit-coverage  Alias for check-coverage"
 	@echo "  check-fuzz-coverage  Verify every core script is fuzz-tested"
 	@echo "  check-func-coverage  Verify every function in scripts/ is called by a test"
+	@echo "  check-gd-coverage    Run runtime GDScript line/branch coverage gate (>=85% line, >=65% branch)"
+	@echo "  gd-coverage          Generate GDScript line/branch LCOV & JSON reports in build/"
 	@echo "  check-parse       Parse every GDScript file (catches silently dropped test scripts)"
 	@echo "  check-assets      Verify PNG alpha channels and high-res (>=256px) bloody skull favicon.ico"
 	@echo "  check-layout      Ensure all non-test GDScript files live under scripts/"
@@ -109,6 +113,10 @@ help:
 	@echo "  build             Export Web build (default release artifact)"
 	@echo "  build-web         Export Web build with high-res favicon.ico and pinned coi-serviceworker.js"
 	@echo "  build-linux       Export Linux x86_64 release build"
+	@echo "  build-windows     Export Windows x86_64 release build"
+	@echo "  build-macos       Export macOS universal release build"
+	@echo "  build-android     Export Android arm64 APK release build"
+	@echo "  build-ios         Export iOS arm64 IPA release build"
 	@echo "  build-all         Export Web and Linux builds"
 	@echo "  sbom              Generate CycloneDX 1.5 JSON SBOM (build/sbom.cdx.json)"
 	@echo "  smoke-web         Smoke-test exported Web artifacts and favicon.ico"
@@ -333,6 +341,16 @@ check-func-coverage:
 	@echo "Checking that every function in scripts/ is called by a test..."
 	$(PYTHON) scripts/check_func_coverage.py
 
+check-gd-coverage-only:
+	@echo "Measuring runtime GDScript line & branch coverage across all core scripts..."
+	GODOT="$(GODOT)" $(PYTHON) scripts/check_gd_coverage.py
+
+check-gd-coverage: check-godot deps import check-gd-coverage-only
+
+gd-coverage: check-godot deps import
+	@mkdir -p "$(BUILD_DIR)"
+	GODOT="$(GODOT)" GDCOV_LCOV_OUT="$(BUILD_DIR)/gd_coverage.lcov" GDCOV_JSON_OUT="$(BUILD_DIR)/gd_coverage.json" $(PYTHON) scripts/check_gd_coverage.py
+
 check-parse-only:
 	@echo "Parsing every GDScript file in parallel (catches silently dropped test scripts)..."
 	GODOT="$(GODOT)" $(PYTHON) scripts/check_parse.py
@@ -355,7 +373,7 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "Installed git pre-commit hook to .git/hooks/pre-commit"
 
-check: check-godot deps deps-python import lint-python lint-gd lint-docs lint-workflows check-layout check-secrets check-security deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse-only check-assets test-python-cov check-orphans-only
+check: check-godot deps deps-python import lint-python lint-gd lint-docs lint-workflows check-layout check-secrets check-security deadcode check-coverage check-fuzz-coverage check-func-coverage check-parse-only check-assets test-python-cov check-orphans-only check-gd-coverage-only
 	@echo "=========================================================="
 	@echo "  The Long Hard Road local verification passed!"
 	@echo "=========================================================="
@@ -416,6 +434,16 @@ build-macos: check-godot templates prep-build import
 	@mkdir -p "$(MACOS_DIR)"
 	"$(GODOT)" --headless --export-release "macOS" "$(MACOS_DIR)/TheLongHardRoad.zip"
 	@echo "macOS build exported to $(MACOS_DIR)/"
+
+build-android: check-godot templates prep-build import
+	@mkdir -p "$(ANDROID_DIR)"
+	"$(GODOT)" --headless --export-release "Android" "$(ANDROID_DIR)/TheLongHardRoad.apk"
+	@echo "Android build exported to $(ANDROID_DIR)/"
+
+build-ios: check-godot templates prep-build import
+	@mkdir -p "$(IOS_DIR)"
+	"$(GODOT)" --headless --export-release "iOS" "$(IOS_DIR)/TheLongHardRoad.ipa"
+	@echo "iOS build exported to $(IOS_DIR)/"
 
 build-all: build-web build-linux
 

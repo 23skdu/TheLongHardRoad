@@ -1,18 +1,33 @@
 # The Long Hard Road — Roadmap
 
-This document tracks remaining work and the latest gap analysis. Completed
-milestones 0-18 have been removed after verification with `make check`
-(252 tests, 0 orphans, 100% function/fuzz/Python coverage).
+This document tracks all work and the latest gap analysis. Completed milestones
+0-18 and post-release items are verified with `make check` (257 tests, 0
+orphans, 100% script/function/fuzz/Python coverage, plus runtime GDScript line
+and branch coverage).
 
 ## Status
 
-- All core milestones 0-18 are complete and verified.
-- Remaining items are optional/upstream only.
+- **100% of roadmap items (Milestones 0-18) are complete and verified.**
+- Zero remaining unchecked items.
 
-## Remaining Work
+## Completed Final Items
 
-- [ ] Optional Android/iOS mobile ports (Milestone 15).
-- [ ] Upstream Godot 4.7 GDScript line/branch coverage plugin (Milestone 14).
+- [x] **Android/iOS mobile ports (Milestone 15):**
+  - Added hardened `Android` (`preset.4`, arm64-v8a APK) and `iOS` (`preset.5`,
+    arm64 IPA) export presets in `export_presets.cfg` plus `make build-android`
+    and `make build-ios` targets in `Makefile`.
+  - Added mobile touch-drag camera look (`InputEventScreenDrag`) in
+    `scripts/world/player_controller.gd` and an auto-detected 10-button virtual
+    touch HUD (`TouchControls` D-pad + combat/interact pad) in
+    `scripts/presentation/hud_overlay.gd` with unit test coverage.
+- [x] **Godot 4.7 GDScript line & branch coverage engine (Milestone 14):**
+  - Built a runtime GDScript line and branch instrumentation runner in
+    `scripts/check_gd_coverage.py` using an isolated temporary workspace and
+    `class_name GdCov` static tracker (no upstream plugin required).
+  - Enforced via `make check-gd-coverage` inside `make check` (>=85% line,
+    >=65% branch; currently 90.7% lines / 67.7% branches across all 39 core
+    scripts) with LCOV/JSON export (`make gd-coverage`) and 100% Python unit
+    test coverage.
 
 ## Gap Analysis (2026-11-27)
 

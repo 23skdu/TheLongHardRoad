@@ -119,6 +119,27 @@ func test_modals_accessibility_and_settings_sliders() -> void:
 	hud._build_death_panel()
 	hud._build_victory_panel()
 
+	# Mobile touch controls (Android/iOS/touchscreens) toggle cleanly & hide during modals.
+	var mobile_flag: bool = HudOverlay.is_mobile_platform()
+	assert_eq(hud.touch_controls_enabled, mobile_flag)
+	assert_not_null(hud.touch_controls)
+	assert_eq(hud.touch_buttons.size(), 10)
+	hud._build_touch_controls()
+	hud.set_touch_controls_visible(true)
+	assert_true(hud.touch_controls.visible)
+	hud.toggle_pause(true)
+	assert_false(hud.touch_controls.visible)
+	hud.hide_all_modals()
+	assert_true(hud.touch_controls.visible)
+	hud._press_touch_action("move_forward")
+	assert_true(Input.is_action_pressed("move_forward"))
+	hud._release_touch_action("move_forward")
+	assert_false(Input.is_action_pressed("move_forward"))
+	hud._press_touch_action("nonexistent_touch_action")
+	hud._release_touch_action("nonexistent_touch_action")
+	hud.set_touch_controls_visible(false)
+	assert_false(hud.touch_controls.visible)
+
 
 func test_past_life_relics_hud_codex_dossier_and_victory_reveal() -> void:
 	hud.update_hud(3, 1, "Weapon: Magic Spear")

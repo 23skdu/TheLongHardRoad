@@ -24,6 +24,7 @@ const GRAVITY: float = 18.0
 const JUMP_VELOCITY: float = 6.2
 const MOUSE_SENSITIVITY: float = 0.0025
 const GAMEPAD_LOOK_SPEED: float = 2.4
+const TOUCH_LOOK_SENSITIVITY: float = 0.0055
 
 var gm_ref: Object = null
 var audio_ref: Object = null
@@ -74,7 +75,7 @@ func attach_projectile_pool(pool: RefCounted) -> void:
 
 func set_mouse_captured(active: bool) -> void:
 	mouse_captured = active
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("android") or OS.has_feature("ios"):
 		return
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if active else Input.MOUSE_MODE_VISIBLE)
 
@@ -541,6 +542,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and (mouse_captured or Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED):
 		var mm := event as InputEventMouseMotion
 		apply_look(-mm.relative.x * MOUSE_SENSITIVITY, -mm.relative.y * MOUSE_SENSITIVITY)
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		apply_look(-sd.relative.x * TOUCH_LOOK_SENSITIVITY, -sd.relative.y * TOUCH_LOOK_SENSITIVITY)
 
 
 func _physics_process(delta: float) -> void:

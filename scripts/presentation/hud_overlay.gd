@@ -45,6 +45,9 @@ var vision_panel: PanelContainer = null
 var vision_label: Label = null
 var minimap_panel: Control = null
 var minimap_wall_texture: ImageTexture = null
+var touch_controls: Control = null
+var touch_buttons: Dictionary = {}
+var touch_controls_enabled: bool = false
 
 var modal_backdrop: ColorRect = null
 var pause_panel: PanelContainer = null
@@ -264,6 +267,8 @@ func build_ui() -> void:
 	minimap_panel.draw.connect(_draw_minimap)
 	root_control.add_child(minimap_panel)
 
+	_build_touch_controls()
+
 	# Dimming backdrop rendered behind modals and above HUD readouts.
 	modal_backdrop = ColorRect.new()
 	modal_backdrop.name = "ModalBackdrop"
@@ -470,6 +475,110 @@ func _add_button(parent: Control, btn_name: String, label: String, cb: Callable)
 	return btn
 
 
+static func is_mobile_platform() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+
+
+func _build_touch_controls() -> void:
+	if touch_controls != null and is_instance_valid(touch_controls):
+		return
+	touch_controls = Control.new()
+	touch_controls.name = "TouchControls"
+	touch_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
+	touch_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	touch_controls_enabled = is_mobile_platform()
+	touch_controls.visible = touch_controls_enabled
+	root_control.add_child(touch_controls)
+	touch_buttons.clear()
+
+	# Bottom-left virtual D-pad for Android / iOS / touchscreens.
+	var dpad := GridContainer.new()
+	dpad.name = "TouchDpad"
+	dpad.columns = 3
+	dpad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	dpad.offset_left = 24.0
+	dpad.offset_top = -224.0
+	dpad.offset_right = 224.0
+	dpad.offset_bottom = -24.0
+	dpad.add_theme_constant_override("h_separation", 6)
+	dpad.add_theme_constant_override("v_separation", 6)
+	touch_controls.add_child(dpad)
+
+	var dpad_layout: Array[Dictionary] = [
+		{"label": "", "action": ""},
+		{"label": "W", "action": "move_forward"},
+		{"label": "", "action": ""},
+		{"label": "A", "action": "move_left"},
+		{"label": "S", "action": "move_back"},
+		{"label": "D", "action": "move_right"},
+	]
+	for entry in dpad_layout:
+		var act := str(entry["action"])
+		if act == "":
+			var spacer := Control.new()
+			spacer.custom_minimum_size = Vector2(60.0, 60.0)
+			spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dpad.add_child(spacer)
+		else:
+			var b := Button.new()
+			b.name = "Touch_" + act
+			b.text = str(entry["label"])
+			b.custom_minimum_size = Vector2(60.0, 60.0)
+			b.button_down.connect(_press_touch_action.bind(act))
+			b.button_up.connect(_release_touch_action.bind(act))
+			dpad.add_child(b)
+			touch_buttons[act] = b
+
+	# Bottom-right combat & interact pad for mobile play.
+	var apad := GridContainer.new()
+	apad.name = "TouchActions"
+	apad.columns = 2
+	apad.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	apad.offset_left = -228.0
+	apad.offset_top = -224.0
+	apad.offset_right = -24.0
+	apad.offset_bottom = -24.0
+	apad.add_theme_constant_override("h_separation", 8)
+	apad.add_theme_constant_override("v_separation", 8)
+	touch_controls.add_child(apad)
+
+	var action_layout: Array[Dictionary] = [
+		{"label": "ATK", "action": "attack"},
+		{"label": "KICK", "action": "alt_attack"},
+		{"label": "BLK", "action": "block"},
+		{"label": "JUMP", "action": "jump"},
+		{"label": "USE", "action": "interact"},
+		{"label": "WPN", "action": "weapon_next"},
+	]
+	for entry in action_layout:
+		var act := str(entry["action"])
+		var b := Button.new()
+		b.name = "Touch_" + act
+		b.text = str(entry["label"])
+		b.custom_minimum_size = Vector2(92.0, 56.0)
+		b.button_down.connect(_press_touch_action.bind(act))
+		b.button_up.connect(_release_touch_action.bind(act))
+		apad.add_child(b)
+		touch_buttons[act] = b
+
+
+func set_touch_controls_visible(enabled: bool) -> void:
+	touch_controls_enabled = enabled
+	if touch_controls != null:
+		var modal_open := modal_backdrop != null and modal_backdrop.visible
+		touch_controls.visible = enabled and not modal_open
+
+
+func _press_touch_action(action_name: String) -> void:
+	if InputMap.has_action(action_name):
+		Input.action_press(action_name)
+
+
+func _release_touch_action(action_name: String) -> void:
+	if InputMap.has_action(action_name):
+		Input.action_release(action_name)
+
+
 func set_level_header(set_num: int, level_num: int) -> void:
 	if _cached_set == set_num and _cached_level == level_num and _cached_level_header != "":
 		return
@@ -625,6 +734,8 @@ func _sync_modal_backdrop() -> void:
 			any_visible = true
 			break
 	modal_backdrop.visible = any_visible
+	if touch_controls != null:
+		touch_controls.visible = touch_controls_enabled and not any_visible
 
 
 func hide_all_modals() -> void:
