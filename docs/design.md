@@ -31,8 +31,10 @@ walk **the long hard road out of Hell**.
   protagonist — first-person view, chunky but detailed, high-contrast
   lighting, glowing embers, and heat distortion. Walls are literally made of
   flames and skulls rather than stone. The Main Menu frames the title and
-  navigation options between twin fluted Roman Carrara marble columns echoing
-  the protagonist's Roman legion past.
+  navigation options between twin fluted Roman Carrara marble columns, and the
+  in-game upper-left status panel sits inside a carved Roman architectural
+  marble and gold frame echoing the protagonist's Roman legion past. Fullscreen
+  mode is selectable in Settings or via `F11`.
 
 ## 3. Player
 
@@ -72,18 +74,15 @@ game.
 
 ### Set 2 — Remembering and Arming (Levels 7-12)
 
-The player begins to remember who they were. Each boss yields one piece of
-equipment, in order:
+The player begins to remember who they were. Each boss yields equipment in
+order:
 
-1. Short gladius sword
-2. Shield
-3. Helmet
-4. Breastplate
-5. Greaves
-6. Boots
-
-On the 12th level the **big boss** is defeated and the player claims their
-**magic spear**, the capstone weapon of the second set.
+1. Short gladius sword (Level 7)
+2. Shield (Level 8)
+3. Helmet (Level 9)
+4. Breastplate (Level 10)
+5. Greaves and boots (Level 11)
+6. Magic spear — the capstone weapon dropped by the 12th boss (Level 12)
 
 ### Set 3 — The Long Hard Road (Levels 13-18)
 
@@ -122,8 +121,8 @@ Hell.
 | 8 | Shield | Block and parry |
 | 9 | Helmet | Head protection |
 | 10 | Breastplate | Torso armor |
-| 11 | Greaves | Leg armor |
-| 12 | Boots + magic spear (big boss) | Mobility + ultimate weapon |
+| 11 | Greaves + Boots | Leg armor + mobility boost |
+| 12 | Magic spear (big boss) | Ultimate piercing weapon |
 
 ### Past-Life Relic-to-Level Mapping (Set 3)
 
@@ -210,8 +209,9 @@ labyrinth across all **18 levels** (Sets 1, 2, and 3):
 
 ## 8. Audio
 
-- **Music:** Eerie, ambient, droning hellscapes that intensify during boss
-  fights.
+- **Music:** Creepy, dissonant Phrygian/Locrian hellscape themes and drones
+  layered with beating tritones, minor-second scrapes, haunted vibrato, bronze
+  bell tolls, and abyssal wind that intensify during boss fights.
 - **Sound effects:** Compelling, weighty combat and movement sounds; ghostly
   whispers and flames for atmosphere.
 

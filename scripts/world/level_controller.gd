@@ -80,6 +80,23 @@ func _ready() -> void:
 	build_level(set_number, level_number, gm_ref, audio_ref, scene_ref)
 
 
+func _exit_tree() -> void:
+	if projectile_pool != null:
+		projectile_pool.clear()
+		projectile_pool = null
+	enemies.clear()
+	live_targets.clear()
+	clue_markers.clear()
+	pickup_markers.clear()
+	world_drops.clear()
+	lava_hazards.clear()
+	maze_data = {}
+	player = null
+	boss_actor = null
+	zagreus = null
+	hud = null
+
+
 func build_level(
 	s_num: int,
 	l_num: int,

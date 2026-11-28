@@ -73,6 +73,8 @@ func test_named_sfx_set_music_intensity_and_ambient() -> void:
 	am.set_intensity(am.Intensity.BOSS)
 	assert_almost_eq(am.music_player.pitch_scale, 1.18, 0.001)
 	am._apply_intensity_pitch()
+	am._safe_play(null)
+	am._safe_play(am.sfx_player)
 	assert_true(am.start_ambient_sfx("flame_ambience"))
 	assert_false(am.start_ambient_sfx("does_not_exist"))
 	am.stop_ambient_sfx()

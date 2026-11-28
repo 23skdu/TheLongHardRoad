@@ -59,6 +59,23 @@ implemented and verified by `make check`:
   columns (`LeftMarbleColumn` / `RightMarbleColumn` via
   `MainMenu.build_roman_column_texture()`) flanking the menu options without
   overlap (`scripts/presentation/main_menu.gd`, `tests/unit/test_main_menu.gd`).
+- **v1.1.0 polish, mapping fix, and leak elimination:**
+  - [x] Fixed Set 2 equipment mapping in `campaign_data.gd`, `game_manager.gd`,
+    `docs/design.md`, `docs/boss.md`, and tests: Level 11 grants **Greaves +
+    Boots** (`equipment_pair`) and Level 12 drops **Magic Spear** only
+    (`magic_spear`; removed dead `equipment_and_spear` branch).
+  - [x] Added **Fullscreen Mode (`F11`)** toggle in `SettingsStore`, Main Menu
+    Settings, and Pause Settings.
+  - [x] Re-voiced all 8 theme songs and set/boss drones in `SoundBank` with
+    creepier Phrygian/Locrian tritones, minor-second scrapes, ghostly vibrato,
+    and tolling bronze bell partials.
+  - [x] Framed the upper-left in-game status screen (`TopLeftCard`) with a
+    carved 9-slice Roman Carrara marble & gold architectural border.
+  - [x] Eliminated all 17 exit `AudioStreamPlaybackWAV` ObjectDB leaks on
+    `AudioDriverDummy` (`AudioManager._safe_play`, `_notification`, `stop()`
+    before stream swaps) and added `_exit_tree()` teardown cleanup in
+    `LevelController`, `ZagreusCat`, and `HudOverlay` (0 orphans, 0 ObjectDB
+    leaks, 0 dead code).
 - All prior fidelity and performance gaps remain closed.
 
 No new gaps found in `docs/design.md` requirements.

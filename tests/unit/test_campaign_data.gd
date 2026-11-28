@@ -35,16 +35,20 @@ func test_set_2_grants_equipment_in_order_and_magic_spear_on_level_12() -> void:
 		Equipment.Slot.HELMET,
 		Equipment.Slot.BREASTPLATE,
 		Equipment.Slot.GREAVES,
-		Equipment.Slot.BOOTS,
 	]
 	for l in range(1, 7):
 		var spec := CampaignData.get_level_spec(2, l)
 		var boss: Dictionary = spec["boss"]
-		assert_eq(int(boss["reward_slot"]), expected_slots[l - 1])
-		if l == 6:
-			assert_eq(str(boss["reward_type"]), "equipment_and_spear")
+		if l == 5:
+			assert_eq(str(boss["reward_type"]), "equipment_pair")
+			assert_eq(int(boss["reward_slot"]), Equipment.Slot.GREAVES)
+			assert_eq(int(boss["secondary_slot"]), Equipment.Slot.BOOTS)
+		elif l == 6:
+			assert_eq(str(boss["reward_type"]), "magic_spear")
+			assert_eq(str(boss["reward_item"]), "magic_spear")
 		else:
 			assert_eq(str(boss["reward_type"]), "equipment")
+			assert_eq(int(boss["reward_slot"]), expected_slots[l - 1])
 
 
 func test_set_3_level_18_grants_victory_and_invalid_returns_empty() -> void:

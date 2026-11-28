@@ -80,6 +80,14 @@ func can_attack() -> bool:
 	return CAN_ATTACK
 
 
+func _exit_tree() -> void:
+	paw_pool.clear()
+	flame_tufts.clear()
+	leg_pivots.clear()
+	lower_leg_pivots.clear()
+	maze_data = {}
+
+
 func can_be_attacked() -> bool:
 	return CAN_BE_ATTACKED
 

@@ -3,9 +3,46 @@
 All notable changes to **The Long Hard Road** are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-11-27
+
+### Added in 1.1.0
+
+- **Zagreus the orange flaming cat** across all 18 levels
+  (`scripts/world/zagreus_cat.gd`): articulated flaming tabby rig with
+  realistic feline rotary gallop animation, hallway floor/wall/ceiling
+  traversal, pooled fading red cat paw prints, non-combat/unattackable
+  invariants, and proximity-scaled procedural meows.
+- **Roman architectural UI:** Twin fluted Carrara marble columns framing the
+  Main Menu (`main_menu.gd`) and a carved 9-slice Roman marble & gold border
+  around the upper-left in-game status panel (`hud_overlay.gd`).
+- **Fullscreen mode (`F11`)** persisted in `SettingsStore` and toggleable in
+  Main Menu Settings, Pause Settings, or via `F11`.
+- **Android & iOS mobile ports:** Hardened arm64 export presets (`preset.4` /
+  `preset.5`), `make build-android` / `make build-ios`, touch-drag camera look,
+  and an auto-detected 10-button virtual touch controls HUD.
+- **Runtime GDScript line & branch coverage engine**
+  (`scripts/check_gd_coverage.py`, `make check-gd-coverage`, `make gd-coverage`)
+  measuring 90.8% lines and 67.9% branches across all 39 core scripts.
+
+### Changed in 1.1.0
+
+- **Set II equipment-to-level mapping:** Level 11 (`Cinder-Hound Sovereign`)
+  now grants both **Greaves + Boots**, and Level 12 (`General Khaz-Gorr`) drops
+  the **Magic Spear** only.
+- **Creepier soundtrack:** Re-voiced all 8 theme songs and set/boss ambient
+  drones in `SoundBank` with Phrygian/Locrian dissonance, beating tritones,
+  minor-second scrapes, ghostly vibrato, and inharmonic bronze bell tolls.
+
+### Fixed in 1.1.0
+
+- **Memory leaks & dead code:** Eliminated all `AudioStreamPlaybackWAV`
+  ObjectDB exit leaks in `AudioManager`, added `_exit_tree()` resource/array
+  cleanup in `LevelController`, `ZagreusCat`, and `HudOverlay`, and removed the
+  obsolete `equipment_and_spear` reward branch.
+
 ## [1.0.0] - 2026-11-27
 
-### Added
+### Added in 1.0.0
 
 - **Full 18-level, 3-set Doom-style 3D Hell campaign (Godot 4.7.2 Forward+):**
   - **Set I (Levels 1-6 — Reclaiming the Body):** Ghost-only corridors with

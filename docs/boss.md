@@ -127,25 +127,25 @@ enraged `Flame Nova` and `Hell Charge` patterns.
 
 ![Cinder-Hound Sovereign](images/bosses/boss_11.png)
 
-- **Title:** Stalker of the Greaves
+- **Title:** Stalker of Greaves and Boots
 - **Arena:** Trench of Searing Greaves (`25x27`)
 - **Stats:** 410 HP | 24 DMG | 5.0 Speed
-- **Drop:** **Greaves** (+20 leg armor capacity)
-- **Intro:** *"My pack chews through bone and iron alike!"*
-- **Defeat:** *"Step over my ashes... the Big Boss awaits above."*
+- **Drop:** **Greaves + Boots** (+20 leg armor, +12 boot armor, 1.2x mobility)
+- **Intro:** *"My pack chews through bone and iron alike! Your greaves and
+  war-boots are mine!"*
+- **Defeat:** *"Take your greaves and boots... the Big Boss awaits above."*
 
 ### Level 12 — General Khaz-Gorr
 
 ![General Khaz-Gorr](images/bosses/boss_12.png)
 
 - **Title:** Big Boss of the Armory
-- **Arena:** Citadel of the Twin Relics (`27x27`)
+- **Arena:** Citadel of the Magic Spear (`27x27`)
 - **Stats:** 520 HP | 27 DMG | 4.9 Speed
-- **Drop:** **Boots + Magic Spear** (mobility boost + piercing ultimate)
-- **Intro:** *"I hold your war-boots and the Magic Spear of Dawn! Kneel or
-  burn!"*
-- **Defeat:** *"Impossible... the spear blazes in mortal hands! Walk the Long
-  Hard Road!"*
+- **Drop:** **Magic Spear** (piercing ultimate weapon)
+- **Intro:** *"I hold the Magic Spear of Dawn! Kneel or burn!"*
+- **Defeat:** *"Impossible... the Magic Spear blazes in mortal hands! Walk the
+  Long Hard Road!"*
 
 ## Set III — The Long Hard Road (Levels 13-18)
 

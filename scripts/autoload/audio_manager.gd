@@ -68,6 +68,11 @@ func _exit_tree() -> void:
 	stop_all()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		stop_all()
+
+
 func stop_all() -> void:
 	if music_player != null:
 		music_player.stop()
@@ -105,11 +110,22 @@ func prewarm_set(set_number: int) -> int:
 	return sound_bank.prewarm(set_number)
 
 
+func _safe_play(player: Node) -> void:
+	if player == null:
+		return
+	# AudioDriverDummy has no mixer thread; calling play() pins an
+	# AudioStreamPlaybackWAV inside AudioServer until exit (ObjectDB leak).
+	if AudioServer.get_driver_name() == "Dummy":
+		return
+	player.play()
+
+
 func play_music(stream: AudioStream) -> void:
 	if stream == null:
 		return
+	music_player.stop()
 	music_player.stream = stream
-	music_player.play()
+	_safe_play(music_player)
 
 
 func stop_music() -> void:
@@ -120,8 +136,9 @@ func play_sfx(stream: AudioStream) -> void:
 	if stream == null:
 		return
 	var voice := _next_sfx_voice()
+	voice.stop()
 	voice.stream = stream
-	voice.play()
+	_safe_play(voice)
 	sfx_player = voice
 
 
@@ -143,13 +160,14 @@ func play_spatial_sfx(sfx_name: String, world_pos: Vector3) -> bool:
 		return false
 	var voice: AudioStreamPlayer3D = spatial_pool[_spatial_cursor % spatial_pool.size()]
 	_spatial_cursor = (_spatial_cursor + 1) % spatial_pool.size()
+	voice.stop()
 	voice.max_distance = 24.0
 	voice.unit_size = 4.0
 	voice.volume_db = 0.0
 	voice.pitch_scale = 1.0
 	voice.global_position = world_pos
 	voice.stream = stream
-	voice.play()
+	_safe_play(voice)
 	return true
 
 
@@ -183,13 +201,14 @@ func play_cat_meow(
 		return {"played": false, "distance": dist, "volume_db": db}
 	var voice: AudioStreamPlayer3D = spatial_pool[_spatial_cursor % spatial_pool.size()]
 	_spatial_cursor = (_spatial_cursor + 1) % spatial_pool.size()
+	voice.stop()
 	voice.max_distance = maxf(8.0, max_audible_dist + 4.0)
 	voice.unit_size = 5.0
 	voice.volume_db = db
 	voice.pitch_scale = clampf(pitch_scale, 0.82, 1.28)
 	voice.global_position = world_pos
 	voice.stream = stream
-	voice.play()
+	_safe_play(voice)
 	return {"played": true, "distance": dist, "volume_db": db}
 
 
@@ -253,8 +272,9 @@ func start_ambient_sfx(sfx_name: String = "flame_ambience") -> bool:
 	var stream: AudioStream = sound_bank.get_sfx_stream(sfx_name)
 	if stream == null:
 		return false
+	ambient_player.stop()
 	ambient_player.stream = stream
-	ambient_player.play()
+	_safe_play(ambient_player)
 	return true
 
 

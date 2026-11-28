@@ -95,6 +95,13 @@ func _ready() -> void:
 	build_ui()
 
 
+func _exit_tree() -> void:
+	minimap_wall_texture = null
+	haze_mat = null
+	touch_buttons.clear()
+	minimap_grid = []
+
+
 func setup_hud(game_manager: Object, audio_manager: Object = null) -> void:
 	gm_ref = game_manager
 	audio_ref = audio_manager

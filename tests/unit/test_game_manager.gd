@@ -178,9 +178,14 @@ func test_boss_rewards_and_slot_save_load() -> void:
 	assert_true(gm.has_part(gm.BodyPart.LEG_LEFT))
 	assert_gt(gm.clues.size(), 0)
 
-	var r12: Dictionary = gm.apply_boss_reward(2, 6)
-	assert_eq(str(r12["reward_type"]), "equipment_and_spear")
+	var r11: Dictionary = gm.apply_boss_reward(2, 5)
+	assert_eq(str(r11["reward_type"]), "equipment_pair")
+	assert_true(gm.equipment.has_item(Equipment.Slot.GREAVES))
 	assert_true(gm.equipment.has_item(Equipment.Slot.BOOTS))
+	assert_false(gm.has_magic_spear)
+
+	var r12: Dictionary = gm.apply_boss_reward(2, 6)
+	assert_eq(str(r12["reward_type"]), "magic_spear")
 	assert_true(gm.has_magic_spear)
 	gm.sync_vitals_with_progression()
 

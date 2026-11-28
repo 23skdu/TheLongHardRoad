@@ -88,18 +88,33 @@ func test_integration_set1_boss_defeat_grants_body_part_and_clue() -> void:
 	assert_eq(level.try_exit_level(), "res://scenes/set1_level2.tscn")
 
 
-func test_integration_level12_big_boss_grants_boots_and_magic_spear() -> void:
+func test_integration_level11_grants_greaves_and_boots_and_level12_grants_only_magic_spear() -> void:
 	var gm := GameManagerScript.new()
 	add_child_autofree(gm)
-	var level = load("res://scenes/set2_level6.tscn").instantiate()
-	level.auto_build = false
-	add_child_autofree(level)
-	assert_true(level.build_level(2, 6, gm, null, null))
-	assert_false(gm.has_magic_spear)
-	level.boss_actor.receive_damage(2000.0, gm)
+	var level11 = load("res://scenes/set2_level5.tscn").instantiate()
+	level11.auto_build = false
+	add_child_autofree(level11)
+	assert_true(level11.build_level(2, 5, gm, null, null))
+	assert_false(gm.equipment.has_item(Equipment.Slot.GREAVES))
+	assert_false(gm.equipment.has_item(Equipment.Slot.BOOTS))
+	level11.boss_actor.receive_damage(2000.0, gm)
+	assert_true(gm.equipment.has_item(Equipment.Slot.GREAVES))
 	assert_true(gm.equipment.has_item(Equipment.Slot.BOOTS))
-	assert_true(gm.has_magic_spear)
-	assert_true(level.exit_unlocked)
+	assert_false(gm.has_magic_spear)
+	assert_true(level11.exit_unlocked)
+
+	# Fresh GameManager confirms Level 12 boss grants ONLY Magic Spear (not Boots).
+	var gm12 := GameManagerScript.new()
+	add_child_autofree(gm12)
+	var level12 = load("res://scenes/set2_level6.tscn").instantiate()
+	level12.auto_build = false
+	add_child_autofree(level12)
+	assert_true(level12.build_level(2, 6, gm12, null, null))
+	assert_false(gm12.has_magic_spear)
+	level12.boss_actor.receive_damage(2000.0, gm12)
+	assert_true(gm12.has_magic_spear)
+	assert_false(gm12.equipment.has_item(Equipment.Slot.BOOTS))
+	assert_true(level12.exit_unlocked)
 
 
 func test_integration_level18_final_boss_triggers_victory_and_full_truth() -> void:

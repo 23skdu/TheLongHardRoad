@@ -16,13 +16,16 @@ and Magic Spear, uncover who betrayed you, and walk out of Hell.
   copper, silver, and gold coins from under their tongues, and reclaim your
   Left Leg, Right Leg, Left Arm, Right Arm, Torso, and Bloodied Head.
 - **Set II (Levels 7-12 — Remembering and Arming):** Battle 6 demon archetypes,
-  visit Soul Shrines, reclaim your Gladius, Shield (block + timed parry), full
-  Centurion armor, and claim the piercing **Magic Spear** from General
-  Khaz-Gorr.
+  visit Soul Shrines, reclaim your Gladius, Shield (block + timed parry),
+  Helmet, Breastplate, and **Greaves + Boots** (Level 11), then claim the
+  piercing **Magic Spear** from General Khaz-Gorr (Level 12).
 - **Set III (Levels 13-18 — The Long Hard Road):** Pay ferryman passage tolls,
   survive magma hazards, recover 6 Past-Life Relics from the final wardens to
   assemble the Identity Dossier of Centurion Marcus Vance, and shatter
   **Malakor's** false condemnation.
+- **Zagreus:** An orange flaming cat roams playfully along hallways, walls, and
+  ceilings across all 18 levels, leaving fading red paw prints and meowing
+  louder as he approaches.
 
 ## Controls
 
@@ -37,6 +40,7 @@ and Magic Spear, uncover who betrayed you, and walk out of Hell.
 | Switch Weapon | `1`-`9`, `Tab`, `Z` | RB / LB |
 | Lore Codex / Pause | `J` / `Esc` | Start |
 | Save Screenshot | `F12` (or Pause menu) | Pause menu |
+| Fullscreen Mode | `F11` (or Settings) | Settings |
 | Switch Theme Song | Main Menu bottom-left bar | UI focus |
 
 ## In-Maze Objects
@@ -73,6 +77,6 @@ make serve-web          # preview locally at http://127.0.0.1:8080
 - [Boss Compendium](docs/boss.md) — all 18 sculpted bosses with screenshots
 - [Performance Profile](docs/performance.md) — RTX 4060 Vulkan GPU & CPU metrics
 - [Roadmap](docs/roadmap.md) — milestone checklist and gap analyses
-- [Changelog](CHANGELOG.md) — release history (`v1.0.0`)
+- [Changelog](CHANGELOG.md) — release history (`v1.1.0`)
 - [Security Policy](SECURITY.md) — DevSecOps controls and reporting
 - [Contributing](CONTRIBUTING.md) — local setup and commit requirements

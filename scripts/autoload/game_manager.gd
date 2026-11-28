@@ -265,12 +265,18 @@ func apply_boss_reward(set_num: int, level_num: int) -> Dictionary:
 				"item": str(boss_spec.get("reward_item", "")),
 			})
 			p.apply_to(self)
-		"equipment_and_spear":
-			var boots_pickup := Pickup.new(Pickup.Type.EQUIPMENT, {
-				"slot": int(boss_spec.get("reward_slot", Equipment.Slot.BOOTS)),
-				"item": str(boss_spec.get("reward_item", "boots")),
+		"equipment_pair":
+			var primary_pickup := Pickup.new(Pickup.Type.EQUIPMENT, {
+				"slot": int(boss_spec.get("reward_slot", Equipment.Slot.GREAVES)),
+				"item": str(boss_spec.get("reward_item", "greaves")),
 			})
-			boots_pickup.apply_to(self)
+			primary_pickup.apply_to(self)
+			var secondary_pickup := Pickup.new(Pickup.Type.EQUIPMENT, {
+				"slot": int(boss_spec.get("secondary_slot", Equipment.Slot.BOOTS)),
+				"item": str(boss_spec.get("secondary_item", "boots")),
+			})
+			secondary_pickup.apply_to(self)
+		"magic_spear":
 			var spear_pickup := Pickup.new(Pickup.Type.EQUIPMENT, "magic_spear")
 			spear_pickup.apply_to(self)
 		"relic":
