@@ -1,14 +1,15 @@
 # The Long Hard Road — Roadmap
 
-This document tracks all work and the latest gap analysis. Completed milestones
-0-18 and post-release items are verified with `make check` (257 tests, 0
-orphans, 100% script/function/fuzz/Python coverage, plus runtime GDScript line
-and branch coverage).
+This document tracks all completed work, gap analyses, and planned visual
+upgrades. Completed Milestones 0-18 and `v1.1.0` are verified with `make check`
+(257 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
+plus runtime GDScript line and branch coverage).
 
 ## Status
 
-- **100% of roadmap items (Milestones 0-18) are complete and verified.**
-- Zero remaining unchecked items.
+- **Milestones 0-18 & `v1.1.0` core campaign:** 100% complete and verified.
+- **Upcoming Visual Milestone:** High-Polygon Realistic Boss Overhaul (18
+  bosses + shared PBR/rigging/LOD pipeline; detailed specs in `docs/boss.md`).
 
 ## Completed Final Items
 
@@ -25,13 +26,13 @@ and branch coverage).
     `scripts/check_gd_coverage.py` using an isolated temporary workspace and
     `class_name GdCov` static tracker (no upstream plugin required).
   - Enforced via `make check-gd-coverage` inside `make check` (>=85% line,
-    >=65% branch; currently 90.7% lines / 67.7% branches across all 39 core
+    >=65% branch; currently 90.8% lines / 67.9% branches across all 39 core
     scripts) with LCOV/JSON export (`make gd-coverage`) and 100% Python unit
     test coverage.
 
 ## Gap Analysis (2026-11-27)
 
-Follow-up pass after the latest user-requested changes. All items below are
+Follow-up pass after recent user-requested changes. All items below are
 implemented and verified by `make check`:
 
 - Main menu "Descend" button renamed to "Ascent To Live Again".
@@ -76,6 +77,113 @@ implemented and verified by `make check`:
     before stream swaps) and added `_exit_tree()` teardown cleanup in
     `LevelController`, `ZagreusCat`, and `HudOverlay` (0 orphans, 0 ObjectDB
     leaks, 0 dead code).
-- All prior fidelity and performance gaps remain closed.
 
-No new gaps found in `docs/design.md` requirements.
+## Future Milestone — High-Polygon Boss Visual Overhaul (18 Bosses)
+
+Upgrade all 18 campaign bosses from procedural primitive rigs in
+`scripts/world/enemy_actor.gd` (~1.2K-2.4K tris) to sculpted, realistic,
+PBR-shaded, skeleton-rigged `.glb` models with 3-tier LODs and Phase II
+transformations (matching per-boss blueprints in `docs/boss.md`).
+
+### Shared High-Poly Boss Production Pipeline
+
+- [ ] **Asset & Rigging Pipeline:** Establish Blender-to-Godot 4.7 `glTF 2.0`
+  (`.glb`) export standards under `assets/models/bosses/` with standardized
+  `Skeleton3D` humanoid/winged/quadruped bone naming, root-motion-free combat
+  clips (`idle`, `walk`, `charge`, `melee`, `nova`, `stagger`, `phase2_roar`,
+  `death`), and `AnimationTree` state blending in `EnemyActor`.
+- [ ] **PBR & Phase II Shader Suite:** Build shared `ShaderMaterial` /
+  `StandardMaterial3D` templates supporting packed 2K/4K ORM
+  (Occlusion/Roughness/Metallic), tangent-space normal maps, subsurface skin
+  scattering, and a Phase II `enrage_factor` uniform driving molten armor
+  cracks, emissive pulse, and `GPUParticles3D` ember/ash emitters.
+- [ ] **3-Tier LOD & Budget Verification:** Generate `LOD0` (18K-45K tris),
+  `LOD1` (9K-22K tris), and `LOD2` (3.5K-9K tris) meshes via Godot mesh LOD /
+  decimation, enforcing `< 4.0 ms` frame time on RTX 4060 Vulkan Forward+ and
+  WebGL2 compatibility fallbacks in `docs/performance.md`.
+- [ ] **Automated Visual & Asset Gates:** Extend `scripts/check_bg.py` /
+  `make check` to validate `.glb` integrity, LOD presence, texture dimensions,
+  and refresh `docs/images/bosses/boss_01.png`..`boss_18.png` from live
+  high-poly renders.
+
+### Set I High-Poly Boss Models (Levels 1-6)
+
+- [ ] **Level 1 — Marrow-Thief Cael (`18K/9K/3.5K` tris):** Sculpt hunched
+  ossuary scavenger with exposed spine ridges, curved ram horns, femur-trophy
+  leather apron, notched iron cleaver, 2K ash-bone/blood-iron PBR maps,
+  42-bone limping rig, and glowing Phase II marrow seams.
+- [ ] **Level 2 — Vexis the Hobbler (`20K/10K/4K` tris):** Sculpt wide-
+  shouldered quarry warden with corrugated ram horns, riveted iron kneecaps,
+  blistered crimson skin, multi-link physics flail, scorched-iron PBR maps,
+  and Phase II spark bursts.
+- [ ] **Level 3 — Ashen Grasp (`22K/11K/4.2K` tris):** Sculpt elongated oath-
+  collector fiend with five obsidian crown-spikes, articulated clawed gauntlets,
+  translucent amethyst chest soul-veins, cloth-rigged vow-scrolls, and Phase II
+  phantom claw trails.
+- [ ] **Level 4 — Cinder-Duelist Orin (`24K/12K/4.5K` tris):** Model sleek
+  bronze gladiatorial demon with crested Corinthian hell-helm, scorched plume,
+  lamellar pauldrons, manica arm-guard, rune-etched broadsword, anisotropic
+  bronze PBR, and Phase II ember-arc slashes.
+- [ ] **Level 5 — Brimstone Flayer (`26K/13K/5K` tris):** Sculpt hulking
+  anatomical executioner with flayed tendon layers, iron-banded open ribcage
+  housing a furnace heart, pierced bull horns, twin lava-quenched cleavers,
+  wet-muscle vs. soot-bone PBR, and Phase II steam vents.
+- [ ] **Level 6 — Dread-Choir Scribe (`28K/14K/5.2K` tris):** Model tall
+  ossuary prelate in bone-plate vestments, floating Latin-inscribed iron halo,
+  jawless skull cowl, ember-orb censer-staff, vertex-animated robes, and Phase
+  II orbiting ember glyphs.
+
+### Set II High-Poly Boss Models (Levels 7-12)
+
+- [ ] **Level 7 — Pyre-Smith Vulkar (`26K/13K/5K` tris):** Sculpt broad-backed
+  volcanic smith with slag-crusted torso, chain-stitched leather apron, anvil
+  horns, belt forge-tongs, massive slag warhammer, cracked forearm magma
+  emission, and Phase II molten slam decals.
+- [ ] **Level 8 — Iron-Maw Bastion (`28K/14K/5.5K` tris):** Model fortress-
+  proportioned siege juggernaut in bolted cast-iron plate, vented furnace jaw-
+  grill, crested helm, spiked siege maul, battle-scarred tower shield, heavy
+  edge-wear PBR, and Phase II superheated armor glow.
+- [ ] **Level 9 — Gaze of the Cinder-Eye (`25K/12.5K/4.8K` tris):** Sculpt
+  cyclopean warlock with multi-layered parallax magma eye and armored eyelids,
+  bronze-obsidian mantle, belt trophy helms, obsidian focusing staff, and
+  Phase II radial thermal gaze VFX.
+- [ ] **Level 10 — Molten Cuirassier (`30K/15K/5.8K` tris):** Model armored
+  hell-knight in magma-cracked Roman *lorica musculata*, metal pteruges
+  tassets, plumed officer crest, lava-veined spatha sword, scrolling magma
+  fracture shader, and Phase II dripping slag particles.
+- [ ] **Level 11 — Cinder-Hound Sovereign (`28K/14K/5.4K` tris):** Sculpt
+  predatory digitigrade beast-lord with lupine musculature, scorched-bronze
+  collar plates, serrated ram horns, clawed gauntlets, smoking fur alpha cards,
+  52-bone lunging/jaw-snap rig, and Phase II flaming paw trails.
+- [ ] **Level 12 — General Khaz-Gorr (`36K/18K/7K` tris):** Build monumental
+  winged armory warlord in gilded-obsidian imperial plate, jagged crown,
+  multi-feathered ember wings, engraved fortress tower shield, high-detail
+  Magic Spear, 2K gold-inlay ORM maps, and Phase II solar-corrupted aura.
+
+### Set III High-Poly Boss Models (Levels 13-18)
+
+- [ ] **Level 13 — Toll-Keeper Charonax (`28K/14K/5.5K` tris):** Sculpt hooded
+  ferryman warden in tattered bronze coin-scale funeral robes, glowing golden
+  pinpoint eyes, chained brass soul-ledger, lantern-orb oar-staff, cloth-
+  simulated sleeves, and Phase II spectral gold mist.
+- [ ] **Level 14 — Sorrow-Weaver Nyx (`32K/16K/6K` tris):** Model floating
+  spectral seraph in violet-and-silver filigree plate, cracked lunar halo,
+  gossamer dissolve-edge wings, resonance staff, fresnel ghost-veil shader,
+  and Phase II orbiting whisper-skulls.
+- [ ] **Level 15 — Pyroclast Judicator (`32K/16K/6.2K` tris):** Sculpt basalt-
+  crowned volcanic magistrate knight with glowing obsidian joint seams,
+  scale-of-fire pauldrons, colossal executioner halberd, cooling-lava PBR
+  textures, and Phase II erupting shoulder vents.
+- [ ] **Level 16 — Inquisitor Vael (`30K/15K/5.8K` tris):** Model blackened-
+  iron ecclesiastical inquisitor with five-spike penitent crown, riveted iron
+  mask, flapping wax-sealed parchment purity seals, twin rune cleavers, and
+  Phase II crimson-ink slash trails.
+- [ ] **Level 17 — Dread-Seraph Ignis (`38K/19K/7.5K` tris):** Build fallen-
+  angel cathedral sentinel in ash-scarred fluted silver-alabaster plate,
+  spinning cracked sun-halo, layered feathered fire-wings, etched kite shield,
+  sun-forged longsword, clearcoat silver PBR, and Phase II god-ray glow.
+- [ ] **Level 18 — Malakor, Arch-Warden (`45K/22K/9K` tris):** Craft hero-tier
+  final boss with 64-bone rig + facial roar/anguish blendshapes, engraved
+  crimson-obsidian baroque plate, soft-body sovereign cloak, veined bat-seraph
+  wings, rattling broken shackle chains, molten-core verdict greatsword, 4K
+  hero PBR textures, and Phase II dawn-light armor fracture shader.
