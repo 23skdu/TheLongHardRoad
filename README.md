@@ -74,9 +74,11 @@ make serve-web          # preview locally at http://127.0.0.1:8080
 ## Documentation
 
 - [Design Document](docs/design.md) — full architecture, combat, and lore spec
-- [Boss Compendium](docs/boss.md) — all 18 sculpted bosses with screenshots
+- [Boss Compendium](docs/boss.md) — all 18 bosses with lore & high-poly plans
+- [Magic Items](docs/magicitems.md) — Levels 7-12 wargear lore & 3D renders
+- [Past-Life Relics](docs/relics.md) — Levels 13-18 relic lore & 3D renders
 - [Performance Profile](docs/performance.md) — RTX 4060 Vulkan GPU & CPU metrics
-- [Roadmap](docs/roadmap.md) — milestone checklist and gap analyses
+- [Roadmap](docs/roadmap.md) — milestone checklist, gap analyses & boss plans
 - [Changelog](CHANGELOG.md) — release history (`v1.1.0`)
 - [Security Policy](SECURITY.md) — DevSecOps controls and reporting
 - [Contributing](CONTRIBUTING.md) — local setup and commit requirements
