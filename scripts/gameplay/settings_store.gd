@@ -9,9 +9,18 @@ var settings: Dictionary = {
 	"music_volume": 1.0,
 	"sfx_volume": 1.0,
 	"colorblind": false,
+	"fullscreen": false,
 	"text_scale": 1.0,
 	"theme_song": "embers_of_the_nameless",
 }
+
+
+static func apply_fullscreen(enabled: bool) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return enabled
+	var target_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
+	DisplayServer.window_set_mode(target_mode)
+	return enabled
 
 
 static func is_safe_settings_path(path: String) -> bool:
@@ -41,7 +50,7 @@ func set_setting(key: String, value: Variant) -> void:
 				var f := float(value)
 				if not is_nan(f) and not is_inf(f):
 					settings[key] = clampf(f, 0.85, 1.5)
-		"colorblind":
+		"colorblind", "fullscreen":
 			if value is bool:
 				settings[key] = value
 		"theme_song":
@@ -58,6 +67,7 @@ func reset_defaults() -> void:
 		"music_volume": 1.0,
 		"sfx_volume": 1.0,
 		"colorblind": false,
+		"fullscreen": false,
 		"text_scale": 1.0,
 		"theme_song": "embers_of_the_nameless",
 	}
@@ -111,7 +121,7 @@ func load_from_file(path: String = "user://settings.json") -> bool:
 	var parsed: Variant = parser.data
 	if not (parsed is Dictionary):
 		return false
-	for key in ["music_volume", "sfx_volume", "colorblind", "text_scale", "theme_song"]:
+	for key in ["music_volume", "sfx_volume", "colorblind", "fullscreen", "text_scale", "theme_song"]:
 		if parsed.has(key):
 			set_setting(key, parsed[key])
 	return true

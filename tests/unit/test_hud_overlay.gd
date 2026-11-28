@@ -99,11 +99,22 @@ func test_modals_accessibility_and_settings_sliders() -> void:
 	hud._on_music_slider_changed(0.6)
 	hud._on_sfx_slider_changed(0.4)
 	hud._on_colorblind_toggled(true)
+	hud._on_fullscreen_toggled(true)
+	assert_true(hud.fullscreen_enabled)
+	assert_true(hud.fullscreen_check.button_pressed)
+	hud._on_fullscreen_toggled(false)
+	assert_false(hud.fullscreen_enabled)
 	hud._on_text_scale_changed(1.25)
 	assert_true(hud.colorblind_enabled)
 	assert_almost_eq(hud.text_scale_factor, 1.25, 0.001)
-	hud.apply_settings({"colorblind": false, "text_scale": 1.0, "music_volume": 0.9, "sfx_volume": 0.8})
+	hud.apply_settings({"colorblind": false, "fullscreen": false, "text_scale": 1.0, "music_volume": 0.9, "sfx_volume": 0.8})
 	assert_false(hud.colorblind_enabled)
+
+	# Upper-left status screen uses a 9-slice carved Roman architectural border.
+	assert_not_null(hud.top_left_card)
+	assert_true(hud.top_left_card.get_theme_stylebox("panel") is StyleBoxTexture)
+	assert_not_null(HudOverlay.build_roman_border_texture(96))
+	assert_not_null(HudOverlay.build_roman_frame_style())
 
 	hud.build_ui()
 	var lbl: Label = hud._make_label("Tmp", "x")

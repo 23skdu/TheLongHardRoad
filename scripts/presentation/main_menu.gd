@@ -9,6 +9,7 @@ const SaveData := preload("res://scripts/gameplay/save_data.gd")
 const BuildInfo := preload("res://scripts/gameplay/build_info.gd")
 const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
 const SoundBank := preload("res://scripts/audio/sound_bank.gd")
+const SettingsStore := preload("res://scripts/gameplay/settings_store.gd")
 
 @onready var start_button: Button = $StartButton
 
@@ -26,6 +27,7 @@ var version_label: Label = null
 var music_slider: HSlider = null
 var sfx_slider: HSlider = null
 var colorblind_check: CheckButton = null
+var fullscreen_check: CheckButton = null
 var active_theme_id: String = SoundBank.THEME_ORDER[0]
 
 static var _column_texture_cache: ImageTexture = null
@@ -302,9 +304,9 @@ func _build_extra_controls() -> void:
 	settings_panel.name = "MenuSettingsPanel"
 	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
 	settings_panel.offset_left = -260.0
-	settings_panel.offset_top = -190.0
+	settings_panel.offset_top = -225.0
 	settings_panel.offset_right = 260.0
-	settings_panel.offset_bottom = 190.0
+	settings_panel.offset_bottom = 225.0
 	settings_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	settings_panel.visible = false
 	add_child(settings_panel)
@@ -345,6 +347,16 @@ func _build_extra_controls() -> void:
 	colorblind_check.text = "Colorblind Palette"
 	colorblind_check.toggled.connect(_on_colorblind_changed)
 	box.add_child(colorblind_check)
+
+	fullscreen_check = CheckButton.new()
+	fullscreen_check.name = "FullscreenCheck"
+	fullscreen_check.text = "Fullscreen Mode (F11)"
+	if has_node("/root/GameManager"):
+		var gm_fs = get_node("/root/GameManager")
+		if gm_fs != null and "settings_store" in gm_fs and gm_fs.settings_store != null:
+			fullscreen_check.set_pressed_no_signal(bool(gm_fs.settings_store.get_setting("fullscreen", false)))
+	fullscreen_check.toggled.connect(_on_fullscreen_changed)
+	box.add_child(fullscreen_check)
 
 	var close_btn := Button.new()
 	close_btn.text = "Back to Menu"
@@ -486,6 +498,14 @@ func _on_colorblind_changed(enabled: bool) -> void:
 		get_node("/root/GameManager").settings_store.set_setting("colorblind", enabled)
 
 
+func _on_fullscreen_changed(enabled: bool) -> void:
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").settings_store.set_setting("fullscreen", enabled)
+	SettingsStore.apply_fullscreen(enabled)
+	if fullscreen_check != null and fullscreen_check.button_pressed != enabled:
+		fullscreen_check.set_pressed_no_signal(enabled)
+
+
 func capture_menu_screenshot(dir_path: String = ScreenshotCapture.DEFAULT_DIR) -> Dictionary:
 	return ScreenshotCapture.capture_viewport(get_viewport(), dir_path, "main_menu")
 
@@ -493,3 +513,6 @@ func capture_menu_screenshot(dir_path: String = ScreenshotCapture.DEFAULT_DIR) -
 func _unhandled_input(event: InputEvent) -> void:
 	if InputMap.has_action("screenshot") and event.is_action_pressed("screenshot"):
 		capture_menu_screenshot()
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F11:
+		var next_fs := not (fullscreen_check != null and fullscreen_check.button_pressed)
+		_on_fullscreen_changed(next_fs)

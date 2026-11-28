@@ -50,67 +50,75 @@ const THEME_ORDER: Array[String] = [
 const THEME_SPECS: Dictionary = {
 	"embers_of_the_nameless": {
 		"title": "Embers of the Nameless",
-		"root": 46.25,
-		"steps": [92.50, 98.00, 110.00, 138.59, 110.00, 98.00, 92.50, 73.42],
-		"grit": 0.10,
-		"chime": 0.22,
-		"duration": 4.0,
+		"root": 43.65,
+		"steps": [87.31, 92.50, 123.47, 116.54, 92.50, 87.31, 61.74, 82.41],
+		"grit": 0.18,
+		"chime": 0.34,
+		"dread": 0.38,
+		"duration": 4.2,
 	},
 	"obsidian_march": {
 		"title": "Obsidian March",
-		"root": 73.42,
-		"steps": [73.42, 73.42, 87.31, 73.42, 110.00, 103.83, 87.31, 65.41],
-		"grit": 0.34,
-		"chime": 0.12,
-		"duration": 3.2,
+		"root": 65.41,
+		"steps": [65.41, 69.30, 92.50, 69.30, 98.00, 92.50, 69.30, 61.74],
+		"grit": 0.42,
+		"chime": 0.22,
+		"dread": 0.34,
+		"duration": 3.4,
 	},
 	"forge_of_blood_iron": {
 		"title": "Forge of Blood-Iron",
-		"root": 55.00,
-		"steps": [110.00, 130.81, 146.83, 164.81, 146.83, 130.81, 110.00, 98.00],
-		"grit": 0.24,
-		"chime": 0.26,
-		"duration": 3.6,
+		"root": 51.91,
+		"steps": [103.83, 110.00, 146.83, 138.59, 110.00, 103.83, 73.42, 98.00],
+		"grit": 0.32,
+		"chime": 0.36,
+		"dread": 0.36,
+		"duration": 3.8,
 	},
 	"catacomb_requiem": {
 		"title": "Catacomb Requiem",
-		"root": 65.41,
-		"steps": [130.81, 155.56, 196.00, 155.56, 123.47, 146.83, 196.00, 130.81],
-		"grit": 0.06,
-		"chime": 0.32,
-		"duration": 4.4,
+		"root": 58.27,
+		"steps": [116.54, 123.47, 164.81, 155.56, 123.47, 110.00, 164.81, 116.54],
+		"grit": 0.14,
+		"chime": 0.42,
+		"dread": 0.44,
+		"duration": 4.6,
 	},
 	"wardens_wrath": {
 		"title": "Warden's Wrath",
-		"root": 82.41,
-		"steps": [82.41, 87.31, 123.47, 82.41, 130.81, 123.47, 98.00, 87.31],
-		"grit": 0.42,
-		"chime": 0.14,
-		"duration": 2.8,
+		"root": 73.42,
+		"steps": [73.42, 77.78, 103.83, 77.78, 110.00, 103.83, 77.78, 69.30],
+		"grit": 0.48,
+		"chime": 0.24,
+		"dread": 0.36,
+		"duration": 3.0,
 	},
 	"seventh_cohort_hymn": {
 		"title": "Hymn of the Seventh Cohort",
-		"root": 49.00,
-		"steps": [98.00, 116.54, 146.83, 196.00, 174.61, 146.83, 116.54, 98.00],
-		"grit": 0.16,
-		"chime": 0.28,
-		"duration": 4.0,
+		"root": 46.25,
+		"steps": [92.50, 98.00, 130.81, 123.47, 138.59, 130.81, 98.00, 92.50],
+		"grit": 0.22,
+		"chime": 0.38,
+		"dread": 0.40,
+		"duration": 4.2,
 	},
 	"the_long_hard_road": {
 		"title": "The Long Hard Road",
-		"root": 61.74,
-		"steps": [123.47, 146.83, 185.00, 220.00, 196.00, 185.00, 146.83, 123.47],
-		"grit": 0.22,
-		"chime": 0.30,
-		"duration": 3.6,
+		"root": 55.00,
+		"steps": [110.00, 116.54, 155.56, 146.83, 164.81, 155.56, 116.54, 103.83],
+		"grit": 0.30,
+		"chime": 0.38,
+		"dread": 0.42,
+		"duration": 3.8,
 	},
 	"dawn_beyond_the_pit": {
 		"title": "Dawn Beyond the Pit",
-		"root": 73.42,
-		"steps": [146.83, 185.00, 220.00, 293.66, 246.94, 220.00, 185.00, 146.83],
-		"grit": 0.04,
-		"chime": 0.36,
-		"duration": 4.0,
+		"root": 61.74,
+		"steps": [123.47, 130.81, 174.61, 185.00, 174.61, 146.83, 130.81, 123.47],
+		"grit": 0.12,
+		"chime": 0.44,
+		"dread": 0.32,
+		"duration": 4.2,
 	},
 }
 
@@ -284,45 +292,68 @@ func _pack_sample(buf: PackedByteArray, idx: int, val: float) -> void:
 
 func _synth_theme(spec: Dictionary) -> AudioStreamWAV:
 	_ensure_lut()
-	var duration := clampf(float(spec.get("duration", 3.6)), 0.5, 6.0)
+	var duration := clampf(float(spec.get("duration", 4.0)), 0.5, 6.0)
 	var count := maxi(1, int(duration * SAMPLE_RATE))
 	var buf := PackedByteArray()
 	buf.resize(count * 2)
 	var inv_sr := 1.0 / float(SAMPLE_RATE)
 	var root := maxf(30.0, float(spec.get("root", 55.0)))
-	var steps: Array = spec.get("steps", [110.0, 130.81, 146.83, 164.81])
+	var steps: Array = spec.get("steps", [110.0, 116.54, 155.56, 146.83])
 	var n_steps := maxi(1, steps.size())
-	var grit := clampf(float(spec.get("grit", 0.15)), 0.0, 0.6)
-	var chime := clampf(float(spec.get("chime", 0.2)), 0.0, 0.6)
+	var grit := clampf(float(spec.get("grit", 0.22)), 0.0, 0.6)
+	var chime := clampf(float(spec.get("chime", 0.32)), 0.0, 0.6)
+	var dread := clampf(float(spec.get("dread", 0.36)), 0.0, 0.6)
 	var samples_per_step := maxf(1.0, float(count) / float(n_steps))
 
+	# Creepy dissonant organ/catacomb palette: sub-root, beating tritone (1.414),
+	# minor-second scrape (1.0595), ghostly wailing lead vibrato, and inharmonic
+	# 2.756x bronze tolling bell partials over whispered abyssal wind.
 	var p_root := 0.0
-	var p_fifth := 0.0
+	var p_tritone := 0.0
+	var p_detune := 0.0
 	var p_lead := 0.0
-	var p_chime := 0.0
+	var p_lead_ghost := 0.0
+	var p_bell := 0.0
 	var p_lfo := 0.0
+	var p_wail := 0.0
 	var d_root := root * inv_sr
-	var d_fifth := (root * 1.498) * inv_sr
+	var d_tritone := (root * 1.4142) * inv_sr
+	var d_detune := (root * 1.0595) * inv_sr
 	var d_lfo := (1.0 / duration) * inv_sr
+	var d_wail := 0.42 * inv_sr
+	var seed_val := 6661
+	var breath := 0.0
 
 	for i in range(count):
 		var step_f := float(i) / samples_per_step
 		var step_idx := mini(n_steps - 1, int(step_f))
 		var step_pos := step_f - float(step_idx)
 		var note_freq := float(steps[step_idx])
-		var note_env := minf(1.0, step_pos * 10.0) * (1.0 - step_pos * 0.55)
+		# Slow eerie pitch drift & haunting attack swell.
+		var wail_mod := 1.0 + _lut_sin(p_wail) * 0.022
+		var note_env := minf(1.0, step_pos * 5.0) * (1.0 - step_pos * 0.45)
 
-		p_lead += note_freq * inv_sr
-		p_chime += (note_freq * 2.0) * inv_sr
-		var pad := _lut_sin(p_root) * 0.36 + _lut_sin(p_fifth) * 0.20
-		var lead := _lut_sin(p_lead) * 0.30 * note_env
-		var sq := (1.0 if _lut_sin(p_lead) >= 0.0 else -1.0) * grit * 0.35 * note_env
-		var bell := _lut_sin(p_chime) * chime * 0.45 * (1.0 - step_pos) * (1.0 - step_pos)
-		var swell := 0.80 + 0.20 * _lut_sin(p_lfo)
-		_pack_sample(buf, i, (pad + lead + sq + bell) * swell * 0.65)
+		p_lead += (note_freq * wail_mod) * inv_sr
+		p_lead_ghost += (note_freq * 1.013 * wail_mod) * inv_sr
+		p_bell += (note_freq * 2.756) * inv_sr
+
+		# Filtered eerie breathy noise swell underneath.
+		seed_val = (seed_val * 1103515245 + 12345) & 0x7FFFFFFF
+		var raw_n := (float(seed_val % 2000) * 0.001) - 1.0
+		breath = breath * 0.88 + raw_n * 0.12
+
+		var drone := _lut_sin(p_root) * 0.32 + _lut_sin(p_tritone) * 0.22 + _lut_sin(p_detune) * (0.14 * dread)
+		var lead := (_lut_sin(p_lead) * 0.24 + _lut_sin(p_lead_ghost) * 0.16) * note_env
+		var grind := clampf(_lut_sin(p_lead) * 2.1, -1.0, 1.0) * grit * 0.26 * note_env
+		var toll := _lut_sin(p_bell) * chime * 0.36 * (1.0 - step_pos) * (1.0 - step_pos)
+		var ghost_wind := breath * (0.18 + 0.16 * dread) * (0.55 + 0.45 * _lut_sin(p_lfo * 2.0))
+		var swell := 0.72 + 0.28 * _lut_sin(p_lfo)
+		_pack_sample(buf, i, (drone + lead + grind + toll + ghost_wind) * swell * 0.68)
 		p_root += d_root
-		p_fifth += d_fifth
+		p_tritone += d_tritone
+		p_detune += d_detune
 		p_lfo += d_lfo
+		p_wail += d_wail
 	return _make_wav(buf, true)
 
 
@@ -333,22 +364,44 @@ func _synth_drone(base_freq: float, duration: float, is_boss: bool) -> AudioStre
 	buf.resize(count * 2)
 	var inv_sr := 1.0 / float(SAMPLE_RATE)
 	var d_base := base_freq * inv_sr
-	var d_fifth := (base_freq * 1.498) * inv_sr
+	var d_tritone := (base_freq * 1.4142) * inv_sr
+	var d_minor2 := (base_freq * 1.0595) * inv_sr
 	var d_sub := (base_freq * 0.5) * inv_sr
-	var d_lfo := (4.0 if is_boss else 0.5) * inv_sr
+	var d_wail := (0.65 if is_boss else 0.32) * inv_sr
+	var d_lfo := (4.4 if is_boss else 0.45) * inv_sr
 	var p_base := 0.0
-	var p_fifth := 0.0
+	var p_tritone := 0.0
+	var p_minor2 := 0.0
 	var p_sub := 0.0
+	var p_spectral := 0.0
+	var p_wail := 0.0
 	var p_lfo := 0.0
+	var seed_val := 7717
+	var hiss := 0.0
 	for i in range(count):
-		var lfo := 0.65 + 0.35 * _lut_sin(p_lfo)
-		var s := _lut_sin(p_base) * 0.45 + _lut_sin(p_fifth) * 0.25 + _lut_sin(p_sub) * 0.30
+		var lfo := 0.62 + 0.38 * _lut_sin(p_lfo)
+		# Slow ghostly spectral wail sweeping ominously across dissonant overtones.
+		var wail_hz := (base_freq * 4.5) + _lut_sin(p_wail) * (base_freq * 0.85)
+		p_spectral += wail_hz * inv_sr
+		seed_val = (seed_val * 1103515245 + 12345) & 0x7FFFFFFF
+		var raw_n := (float(seed_val % 2000) * 0.001) - 1.0
+		hiss = hiss * 0.86 + raw_n * 0.14
+		var s := (
+			_lut_sin(p_base) * 0.34
+			+ _lut_sin(p_tritone) * 0.24
+			+ _lut_sin(p_minor2) * 0.14
+			+ _lut_sin(p_sub) * 0.28
+			+ _lut_sin(p_spectral) * 0.15
+			+ hiss * 0.16
+		)
 		if is_boss:
-			s += (1.0 if _lut_sin(p_base * 2.0) >= 0.0 else -1.0) * 0.18
-		_pack_sample(buf, i, s * lfo * 0.55)
+			s += clampf(_lut_sin(p_tritone * 2.0) * 2.2, -1.0, 1.0) * 0.22
+		_pack_sample(buf, i, s * lfo * 0.60)
 		p_base += d_base
-		p_fifth += d_fifth
+		p_tritone += d_tritone
+		p_minor2 += d_minor2
 		p_sub += d_sub
+		p_wail += d_wail
 		p_lfo += d_lfo
 	return _make_wav(buf, true)
 

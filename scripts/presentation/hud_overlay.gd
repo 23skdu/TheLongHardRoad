@@ -11,6 +11,7 @@ extends CanvasLayer
 const CampaignData := preload("res://scripts/gameplay/campaign_data.gd")
 const Equipment := preload("res://scripts/gameplay/equipment.gd")
 const GameState := preload("res://scripts/gameplay/game_state.gd")
+const SettingsStore := preload("res://scripts/gameplay/settings_store.gd")
 const HEAT_HAZE_SHADER := preload("res://shaders/heat_haze.gdshader")
 
 signal resume_requested
@@ -23,6 +24,7 @@ signal screenshot_requested
 var gm_ref: Object = null
 var audio_ref: Object = null
 var root_control: Control = null
+var top_left_card: PanelContainer = null
 var haze_rect: ColorRect = null
 var haze_mat: ShaderMaterial = null
 var status_label: Label = null
@@ -63,10 +65,14 @@ var victory_progress_bar: ProgressBar = null
 var music_slider: HSlider = null
 var sfx_slider: HSlider = null
 var colorblind_check: CheckButton = null
+var fullscreen_check: CheckButton = null
 var text_scale_slider: HSlider = null
 
 var colorblind_enabled: bool = false
+var fullscreen_enabled: bool = false
 var text_scale_factor: float = 1.0
+
+static var _roman_border_tex_cache: ImageTexture = null
 var damage_flash_alpha: float = 0.0
 var banner_timer: float = 0.0
 var dialogue_timer: float = 0.0
@@ -117,15 +123,15 @@ func build_ui() -> void:
 	haze_rect.material = haze_mat
 	root_control.add_child(haze_rect)
 
-	# Top-left level & vitals HUD inside a bounded, readable dark card.
-	var top_left_card := PanelContainer.new()
+	# Top-left level & vitals HUD framed by carved Roman marble architecture.
+	top_left_card = PanelContainer.new()
 	top_left_card.name = "TopLeftCard"
 	top_left_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	top_left_card.offset_left = 16.0
-	top_left_card.offset_top = 16.0
-	top_left_card.offset_right = 436.0
+	top_left_card.offset_left = 14.0
+	top_left_card.offset_top = 14.0
+	top_left_card.offset_right = 460.0
 	top_left_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_left_card.add_theme_stylebox_override("panel", _make_hud_style(0.76, 12.0))
+	top_left_card.add_theme_stylebox_override("panel", build_roman_frame_style())
 	root_control.add_child(top_left_card)
 
 	var top_left := VBoxContainer.new()
@@ -286,6 +292,118 @@ func build_ui() -> void:
 	_build_victory_panel()
 
 
+## Generates and caches a 9-slice classical Roman Carrara marble architectural
+## border texture (carved entablature cornice, dentil frieze, fluted pilasters,
+## ornate gold corner bosses, and dark obsidian-crimson status interior).
+static func build_roman_border_texture(tex_size: int = 128) -> ImageTexture:
+	if _roman_border_tex_cache != null and tex_size == 128:
+		return _roman_border_tex_cache
+	var s := clampi(tex_size, 64, 256)
+	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+	var border_px := int(round(float(s) * 0.18))  # ~23 px on 128x128
+	var corner_px := border_px + 4
+	var inv_s := 1.0 / float(s)
+
+	for y in range(s):
+		for x in range(s):
+			var d_left := x
+			var d_right := s - 1 - x
+			var d_top := y
+			var d_bottom := s - 1 - y
+			var d_edge := mini(mini(d_left, d_right), mini(d_top, d_bottom))
+			var in_corner := (mini(d_left, d_right) < corner_px) and (mini(d_top, d_bottom) < corner_px)
+
+			if d_edge >= border_px:
+				# Dark translucent obsidian-crimson interior for razor-sharp HUD legibility.
+				var inner_glow := clampf(1.0 - float(d_edge - border_px) / 8.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(0.06 + inner_glow * 0.08, 0.02 + inner_glow * 0.02, 0.02, 0.84))
+				continue
+
+			var u := float(x) * inv_s
+			var v := float(y) * inv_s
+			var t_border := float(d_edge) / maxf(1.0, float(border_px))
+
+			# Carrara marble veining.
+			var vein := sin(u * 20.0 + v * 26.0 + sin(v * 14.0 - u * 9.0) * 1.6)
+			var v_mask := clampf((absf(vein) - 0.80) / 0.20, 0.0, 1.0)
+			var base_r := lerpf(0.90, 0.62, v_mask * 0.55)
+			var base_g := lerpf(0.86, 0.59, v_mask * 0.55)
+			var base_b := lerpf(0.79, 0.54, v_mask * 0.50)
+
+			var shade := 0.88
+			var is_gold := false
+
+			if d_edge <= 2:
+				# Outer carved stone rim bevel.
+				shade = 1.06 if (d_top <= 2 or d_left <= 2) else 0.64
+			elif d_edge >= border_px - 3:
+				# Inner Imperial gold-leaf trim fillet.
+				is_gold = true
+				shade = 0.96 + 0.14 * sin(t_border * PI)
+			elif in_corner:
+				# Carved Roman corner plinth & golden rosette boss.
+				var cx := float(d_left if d_left < d_right else d_right) - float(border_px) * 0.5
+				var cy := float(d_top if d_top < d_bottom else d_bottom) - float(border_px) * 0.5
+				var cr := sqrt(cx * cx + cy * cy) / maxf(1.0, float(border_px) * 0.45)
+				if cr < 0.55:
+					is_gold = true
+					shade = 1.08 - cr * 0.45
+				elif cr < 0.82:
+					shade = 0.70 + 0.25 * cos(atan2(cy, cx) * 8.0)
+				else:
+					shade = 0.92
+			else:
+				# Horizontal edges: carved Roman dentil cornice blocks;
+				# Vertical edges: miniature fluted marble pilaster channels.
+				var horiz := mini(d_top, d_bottom) <= mini(d_left, d_right)
+				if horiz:
+					var dentil_band := t_border > 0.30 and t_border < 0.72
+					var dentil := 1.0 if (int(floor(float(x) / 6.0)) % 2 == 0) else 0.58
+					shade = (0.94 * dentil) if dentil_band else (0.98 - absf(t_border - 0.5) * 0.42)
+				else:
+					var flute := cos(t_border * 3.0 * TAU)
+					shade = 0.86 + 0.18 * flute
+
+			if is_gold:
+				base_r = 0.93
+				base_g = 0.74
+				base_b = 0.34
+
+			# Subtle warm Hellfire ember reflection near the inner lip.
+			var ember := clampf((t_border - 0.68) / 0.32, 0.0, 1.0) * 0.20
+			img.set_pixel(
+				x,
+				y,
+				Color(
+					clampf(base_r * shade + ember * 0.90, 0.0, 1.0),
+					clampf(base_g * shade + ember * 0.32, 0.0, 1.0),
+					clampf(base_b * shade + ember * 0.06, 0.0, 1.0),
+					0.98
+				)
+			)
+
+	var tex := ImageTexture.create_from_image(img)
+	if tex_size == 128:
+		_roman_border_tex_cache = tex
+	return tex
+
+
+static func build_roman_frame_style() -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = build_roman_border_texture()
+	style.texture_margin_left = 26.0
+	style.texture_margin_right = 26.0
+	style.texture_margin_top = 26.0
+	style.texture_margin_bottom = 26.0
+	style.content_margin_left = 28.0
+	style.content_margin_right = 28.0
+	style.content_margin_top = 24.0
+	style.content_margin_bottom = 24.0
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	return style
+
+
 func _make_hud_style(alpha: float = 0.82, pad: float = 12.0) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.02, 0.02, alpha)
@@ -389,6 +507,12 @@ func _build_settings_panel() -> void:
 	colorblind_check.text = "Colorblind High-Contrast Palette"
 	colorblind_check.toggled.connect(_on_colorblind_toggled)
 	box.add_child(colorblind_check)
+
+	fullscreen_check = CheckButton.new()
+	fullscreen_check.name = "FullscreenCheck"
+	fullscreen_check.text = "Fullscreen Mode (F11)"
+	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	box.add_child(fullscreen_check)
 
 	box.add_child(_make_label("ScaleLbl", "HUD Text Scale"))
 	text_scale_slider = HSlider.new()
@@ -867,6 +991,11 @@ func apply_settings(settings: Dictionary) -> void:
 	var sv: Variant = settings.get("sfx_volume")
 	if (sv is int or sv is float) and sfx_slider != null:
 		sfx_slider.set_value_no_signal(float(sv))
+	if settings.has("fullscreen"):
+		fullscreen_enabled = bool(settings["fullscreen"])
+		if fullscreen_check != null and fullscreen_check.button_pressed != fullscreen_enabled:
+			fullscreen_check.set_pressed_no_signal(fullscreen_enabled)
+		SettingsStore.apply_fullscreen(fullscreen_enabled)
 
 
 func _on_music_slider_changed(val: float) -> void:
@@ -889,6 +1018,19 @@ func _on_colorblind_toggled(enabled: bool) -> void:
 		apply_settings(gm_ref.settings_store.to_dict())
 	else:
 		apply_settings({"colorblind": enabled})
+
+
+func _on_fullscreen_toggled(enabled: bool) -> void:
+	if gm_ref != null and "settings_store" in gm_ref and gm_ref.settings_store != null:
+		gm_ref.settings_store.set_setting("fullscreen", enabled)
+		apply_settings(gm_ref.settings_store.to_dict())
+	else:
+		apply_settings({"fullscreen": enabled})
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F11:
+		_on_fullscreen_toggled(not fullscreen_enabled)
 
 
 func _on_text_scale_changed(val: float) -> void:
