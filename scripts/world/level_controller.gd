@@ -24,6 +24,7 @@ const ProjectilePool := preload("res://scripts/world/projectile_pool.gd")
 const HudOverlay := preload("res://scripts/presentation/hud_overlay.gd")
 const ScreenshotCapture := preload("res://scripts/presentation/screenshot_capture.gd")
 const PlaytestTelemetry := preload("res://scripts/gameplay/playtest_telemetry.gd")
+const ZagreusCat := preload("res://scripts/world/zagreus_cat.gd")
 
 signal level_completed(next_scene_path: String)
 
@@ -42,6 +43,7 @@ var maze_data: Dictionary = {}
 var level_spec: Dictionary = {}
 var player: Node = null
 var boss_actor: Node = null
+var zagreus: Node3D = null
 var enemies: Array = []
 var live_targets: Array = []
 var projectile_pool: RefCounted = null
@@ -125,6 +127,7 @@ func build_level(
 	_build_environment_and_maze()
 	_spawn_player()
 	_spawn_enemies_and_boss()
+	_spawn_zagreus()
 	_spawn_landmarks()
 	_setup_hud()
 
@@ -195,6 +198,7 @@ func _clear_dynamic_children() -> void:
 		child.free()
 	player = null
 	boss_actor = null
+	zagreus = null
 	hud = null
 
 
@@ -363,6 +367,12 @@ func _spawn_enemies_and_boss() -> void:
 	boss_actor.boss_defeated.connect(_on_boss_defeated)
 	boss_actor.boss_phase_changed.connect(_on_boss_phase_changed)
 	live_targets.append(boss_actor)
+
+
+func _spawn_zagreus() -> void:
+	zagreus = ZagreusCat.new()
+	add_child(zagreus)
+	zagreus.setup_cat(maze_data, set_number, level_number, CELL_SIZE, WALL_HEIGHT)
 
 
 func _spawn_landmarks() -> void:
@@ -833,6 +843,8 @@ func _physics_process(delta: float) -> void:
 	var ppos: Vector3 = player.position
 	collect_nearby_drops(ppos)
 	check_lava_hazard(ppos, delta)
+	if zagreus != null and is_instance_valid(zagreus):
+		zagreus.step_cat(delta, ppos, audio_ref)
 
 	# Periodic spatial whisper cue in Hell corridors.
 	_whisper_timer -= delta

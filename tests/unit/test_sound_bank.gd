@@ -58,6 +58,7 @@ func test_internal_synth_primitives_produce_bounded_pcm() -> void:
 	assert_not_null(bank._synth_sweep(500.0, 100.0, 0.05, 0.2, true))
 	assert_not_null(bank._synth_chord([440.0, 660.0], 0.05))
 	assert_not_null(bank._synth_ambience(0.05, 80.0, 0.6))
+	assert_not_null(bank._synth_cat_meow(0.25))
 	assert_not_null(bank._synth_theme({"root": 55.0, "steps": [110.0, 146.83], "duration": 0.5}))
 
 

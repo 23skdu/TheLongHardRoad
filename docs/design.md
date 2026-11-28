@@ -30,7 +30,9 @@ walk **the long hard road out of Hell**.
 - **Visual style:** Realistic 3D textures in the style of classic Doom's
   protagonist — first-person view, chunky but detailed, high-contrast
   lighting, glowing embers, and heat distortion. Walls are literally made of
-  flames and skulls rather than stone.
+  flames and skulls rather than stone. The Main Menu frames the title and
+  navigation options between twin fluted Roman Carrara marble columns echoing
+  the protagonist's Roman legion past.
 
 ## 3. Player
 
@@ -168,6 +170,26 @@ purpose:
 
 Green and yellow pickups are the two most common free-standing items found
 throughout every maze; green means ammunition, yellow means healing.
+
+## 5.7 Zagreus — The Flaming Cat of Hell
+
+An orange flaming cat named **Zagreus** roams playfully through every single
+labyrinth across all **18 levels** (Sets 1, 2, and 3):
+
+- **Appearance & animation:** Vivid orange flaming tabby sprite/3D rig with
+  blazing mane, emerald-gold eyes, flickering ear and tail flames, ember spark
+  trail, and a realistic feline rotary gallop (flexing/extending spine, bouncy
+  suspension arc, four articulated multi-jointed legs, and sweeping S-curve
+  tail).
+- **Surface traversal:** Runs playfully down hallways, leaps effortlessly onto
+  the flaming corridor walls, and sprints upside-down across ceilings (staying
+  off the open dawn aperture in Level 18's final arena).
+- **Red fading paw prints:** Stamps glowing crimson cat paw prints flush on
+  floors, walls, and ceilings as he bounds along, each fading smoothly to
+  invisible over time.
+- **Non-combat ambient companion:** Zagreus never attacks the player and cannot
+  be attacked, hit, or harmed by any weapon. His playful meows are spatially
+  attenuated and grow louder as he approaches the player.
 
 ## 6. Combat
 

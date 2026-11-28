@@ -31,6 +31,7 @@ const SFX_NAMES: Array[String] = [
 	"footstep",
 	"flame_ambience",
 	"whisper",
+	"cat_meow",
 	"ui_click",
 	"victory",
 ]
@@ -146,7 +147,7 @@ func prewarm(set_number: int) -> int:
 		warmed += 1
 	if get_music_stream(set_number, true) != null:
 		warmed += 1
-	for sfx in ["punch", "kick", "enemy_hit", "enemy_death", "coin_pickup", "flame_ambience", "whisper"]:
+	for sfx in ["punch", "kick", "enemy_hit", "enemy_death", "coin_pickup", "flame_ambience", "whisper", "cat_meow"]:
 		if get_sfx_stream(sfx) != null:
 			warmed += 1
 	return warmed
@@ -252,6 +253,8 @@ func _build_sfx(sfx_name: String) -> AudioStreamWAV:
 			return _synth_ambience(1.2, 72.0, 0.65)
 		"whisper":
 			return _synth_ambience(0.9, 310.0, 0.80)
+		"cat_meow":
+			return _synth_cat_meow(0.42)
 		"ui_click":
 			return _synth_sweep(780.0, 520.0, 0.06, 0.05, false)
 		"victory":
@@ -443,3 +446,39 @@ func _synth_ambience(duration: float, rumble_freq: float, noise_mix: float) -> A
 		p_rumble += d_rumble
 		p_mod += d_mod
 	return _make_wav(buf, true)
+
+
+func _synth_cat_meow(duration: float = 0.42) -> AudioStreamWAV:
+	_ensure_lut()
+	var dur := clampf(duration, 0.12, 1.0)
+	var count := maxi(1, int(dur * SAMPLE_RATE))
+	var buf := PackedByteArray()
+	buf.resize(count * 2)
+	var inv_sr := 1.0 / float(SAMPLE_RATE)
+	var inv_count := 1.0 / float(count)
+	var p_f0 := 0.0
+	var p_f1 := 0.0
+	var p_f2 := 0.0
+	var p_trill := 0.0
+	for i in range(count):
+		var frac := float(i) * inv_count
+		# Playful feline pitch contour: quick upward chirp ("mrr-EE") then gentle glide down ("-oww").
+		var pitch := 500.0
+		if frac < 0.28:
+			pitch = lerpf(460.0, 760.0, frac / 0.28)
+		elif frac < 0.56:
+			pitch = lerpf(760.0, 690.0, (frac - 0.28) / 0.28)
+		else:
+			pitch = lerpf(690.0, 410.0, (frac - 0.56) / 0.44)
+		# Subtle playful feline trill/vibrato on the rising edge.
+		var trill := _lut_sin(p_trill) * (22.0 * (1.0 - frac * 0.65))
+		var freq := pitch + trill
+		p_f0 += freq * inv_sr
+		p_f1 += (freq * 2.0) * inv_sr
+		p_f2 += (freq * 3.0) * inv_sr
+		p_trill += 26.0 * inv_sr
+		# Smooth attack + sustained vowel body + soft trailing release.
+		var env := minf(1.0, frac * 11.0) * pow(maxf(0.0, 1.0 - frac), 0.72)
+		var vowel := _lut_sin(p_f0) * 0.52 + _lut_sin(p_f1) * 0.30 + _lut_sin(p_f2) * 0.14
+		_pack_sample(buf, i, vowel * env * 0.80)
+	return _make_wav(buf, false)

@@ -14,6 +14,8 @@ const SoundBank := preload("res://scripts/audio/sound_bank.gd")
 
 var continue_button: Button = null
 var settings_button: Button = null
+var left_column: TextureRect = null
+var right_column: TextureRect = null
 var settings_backdrop: ColorRect = null
 var settings_panel: PanelContainer = null
 var theme_bar: PanelContainer = null
@@ -25,6 +27,8 @@ var music_slider: HSlider = null
 var sfx_slider: HSlider = null
 var colorblind_check: CheckButton = null
 var active_theme_id: String = SoundBank.THEME_ORDER[0]
+
+static var _column_texture_cache: ImageTexture = null
 
 
 func _ready() -> void:
@@ -48,7 +52,164 @@ func _make_panel_style() -> StyleBoxFlat:
 	return style
 
 
+## Generates and caches a classical fluted Roman Carrara marble column RGBA
+## texture (abacus, Ionic volute scrolls, fluted shaft with entasis & veining,
+## Attic base, and plinth) with subtle warm Hellfire edge illumination.
+static func build_roman_column_texture(tex_w: int = 160, tex_h: int = 560) -> ImageTexture:
+	if _column_texture_cache != null and tex_w == 160 and tex_h == 560:
+		return _column_texture_cache
+	var w := clampi(tex_w, 32, 320)
+	var h := clampi(tex_h, 96, 960)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var inv_w := 1.0 / float(w)
+	var inv_h := 1.0 / float(h)
+
+	for y in range(h):
+		var v := float(y) * inv_h
+		var half_width := 0.0
+		var is_shaft := false
+		var band_shade := 1.0
+		var is_gold_trim := false
+
+		if v < 0.045:
+			# Top abacus slab.
+			half_width = 0.48
+			band_shade = 1.06 - absf(v - 0.018) * 3.5
+		elif v < 0.075:
+			# Stepped crown cornice molding.
+			half_width = lerpf(0.45, 0.40, (v - 0.045) / 0.03)
+			band_shade = 0.84 + 0.18 * sin(((v - 0.045) / 0.03) * PI)
+		elif v < 0.145:
+			# Ionic capital cushion with twin lateral volute scrolls.
+			var cap_t := (v - 0.075) / 0.07
+			half_width = 0.45 - 0.08 * sin(cap_t * PI * 0.5)
+			band_shade = 0.96 - 0.14 * absf(cap_t - 0.45)
+		elif v < 0.175:
+			# Carved astragal necking ring.
+			var neck_t := (v - 0.145) / 0.03
+			half_width = 0.34 + 0.035 * sin(neck_t * PI)
+			band_shade = 0.90 + 0.15 * sin(neck_t * PI)
+			is_gold_trim = neck_t > 0.35 and neck_t < 0.65
+		elif v < 0.855:
+			# Fluted cylindrical shaft with subtle Roman entasis curve.
+			is_shaft = true
+			var s_t := (v - 0.175) / 0.68
+			half_width = 0.295 + 0.032 * sin(s_t * PI * 0.72) + 0.022 * s_t
+			band_shade = 1.0
+		elif v < 0.885:
+			# Upper Attic torus ring.
+			var t1 := (v - 0.855) / 0.03
+			half_width = 0.365 + 0.03 * sin(t1 * PI)
+			band_shade = 0.88 + 0.18 * sin(t1 * PI)
+			is_gold_trim = t1 > 0.35 and t1 < 0.65
+		elif v < 0.920:
+			# Recessed scotia channel.
+			var sc := (v - 0.885) / 0.035
+			half_width = 0.38 - 0.035 * sin(sc * PI)
+			band_shade = 0.72 + 0.16 * absf(sc - 0.5)
+		elif v < 0.955:
+			# Lower Attic torus cushion.
+			var t2 := (v - 0.920) / 0.035
+			half_width = 0.43 + 0.03 * sin(t2 * PI)
+			band_shade = 0.90 + 0.14 * sin(t2 * PI)
+		else:
+			# Heavy square Roman marble plinth.
+			half_width = 0.485
+			band_shade = 0.92 - (v - 0.955) * 3.0
+
+		for x in range(w):
+			var u := (float(x) + 0.5) * inv_w
+			var dx := u - 0.5
+			var adx := absf(dx)
+			if adx > half_width:
+				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				continue
+
+			var nx := clampf(dx / maxf(0.01, half_width), -1.0, 1.0)
+			# Cylindrical 3D shading + crisp edge bevel.
+			var cyl := sqrt(maxf(0.08, 1.0 - nx * nx * 0.78))
+			var light_dir := clampf(0.76 - nx * 0.24, 0.38, 1.05)
+			var shade := cyl * light_dir * band_shade
+
+			if is_shaft:
+				# 7 classic concave Roman flutes across the visible front face.
+				var flute_phase := (nx * 0.5 + 0.5) * 7.0 * TAU
+				var flute := cos(flute_phase)
+				shade *= (0.86 + 0.16 * flute)
+			elif v >= 0.075 and v < 0.145 and adx > 0.24:
+				# Sculpted spiral volute scrolls on both ends of the Ionic capital.
+				var vx := (adx - 0.345) / 0.095
+				var vy := ((v - 0.075) / 0.07 - 0.5) * 2.0
+				var vr := sqrt(vx * vx + vy * vy)
+				var spiral := sin(vr * 13.0 - atan2(vy, vx) * 1.6)
+				shade *= (0.82 + 0.22 * spiral) if vr < 1.05 else 0.94
+
+			# Organic Carrara marble mineral veining.
+			var vein_wave := sin(u * 14.0 + v * 28.0 + sin(v * 11.0 - u * 7.0) * 1.9)
+			var vein_mask := clampf((absf(vein_wave) - 0.82) / 0.18, 0.0, 1.0)
+			var marble_r := lerpf(0.91, 0.64, vein_mask * 0.55)
+			var marble_g := lerpf(0.88, 0.61, vein_mask * 0.55)
+			var marble_b := lerpf(0.82, 0.58, vein_mask * 0.52)
+
+			if is_gold_trim:
+				marble_r = 0.92
+				marble_g = 0.74
+				marble_b = 0.36
+
+			# Subtle warm orange Hellfire glow reflecting along the inner (+X) edge.
+			var fire_rim := clampf((nx - 0.45) / 0.55, 0.0, 1.0) * 0.34
+			var r := clampf(marble_r * shade + fire_rim * 0.95, 0.0, 1.0)
+			var g := clampf(marble_g * shade + fire_rim * 0.36, 0.0, 1.0)
+			var b := clampf(marble_b * shade + fire_rim * 0.08, 0.0, 1.0)
+			# Soft 1-pixel anti-aliased silhouette edge.
+			var edge_alpha := clampf((half_width - adx) * float(w) * 0.75, 0.0, 1.0)
+			img.set_pixel(x, y, Color(r, g, b, edge_alpha))
+
+	var tex := ImageTexture.create_from_image(img)
+	if tex_w == 160 and tex_h == 560:
+		_column_texture_cache = tex
+	return tex
+
+
+func _build_marble_columns() -> void:
+	if get_node_or_null("LeftMarbleColumn") != null:
+		left_column = get_node("LeftMarbleColumn") as TextureRect
+		right_column = get_node_or_null("RightMarbleColumn") as TextureRect
+		return
+	var col_tex := build_roman_column_texture()
+
+	left_column = TextureRect.new()
+	left_column.name = "LeftMarbleColumn"
+	left_column.texture = col_tex
+	left_column.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_column.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_column.set_anchors_preset(Control.PRESET_CENTER)
+	left_column.offset_left = -460.0
+	left_column.offset_top = -310.0
+	left_column.offset_right = -300.0
+	left_column.offset_bottom = 320.0
+	add_child(left_column)
+	move_child(left_column, 1)
+
+	right_column = TextureRect.new()
+	right_column.name = "RightMarbleColumn"
+	right_column.texture = col_tex
+	right_column.flip_h = true
+	right_column.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	right_column.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_column.set_anchors_preset(Control.PRESET_CENTER)
+	right_column.offset_left = 300.0
+	right_column.offset_top = -310.0
+	right_column.offset_right = 460.0
+	right_column.offset_bottom = 320.0
+	add_child(right_column)
+	move_child(right_column, 2)
+
+
 func _build_extra_controls() -> void:
+	_build_marble_columns()
 	if get_node_or_null("ContinueButton") != null:
 		continue_button = get_node("ContinueButton") as Button
 		settings_button = get_node_or_null("SettingsButton") as Button

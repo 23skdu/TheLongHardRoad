@@ -143,6 +143,10 @@ func play_spatial_sfx(sfx_name: String, world_pos: Vector3) -> bool:
 		return false
 	var voice: AudioStreamPlayer3D = spatial_pool[_spatial_cursor % spatial_pool.size()]
 	_spatial_cursor = (_spatial_cursor + 1) % spatial_pool.size()
+	voice.max_distance = 24.0
+	voice.unit_size = 4.0
+	voice.volume_db = 0.0
+	voice.pitch_scale = 1.0
 	voice.global_position = world_pos
 	voice.stream = stream
 	voice.play()
@@ -151,6 +155,42 @@ func play_spatial_sfx(sfx_name: String, world_pos: Vector3) -> bool:
 
 func play_whisper(world_pos: Vector3 = Vector3.ZERO) -> bool:
 	return play_spatial_sfx("whisper", world_pos)
+
+
+static func meow_volume_db_for_distance(distance: float, max_audible_dist: float = 28.0) -> float:
+	if is_nan(distance) or is_inf(distance):
+		return -36.0
+	var max_d := maxf(1.0, max_audible_dist)
+	var ratio := clampf(maxf(0.0, distance) / max_d, 0.0, 1.0)
+	# Smoothly grows louder as Zagreus approaches: +3 dB right beside player -> -36 dB far away.
+	return lerpf(3.0, -36.0, pow(ratio, 0.75))
+
+
+func play_cat_meow(
+	world_pos: Vector3,
+	listener_pos: Vector3,
+	pitch_scale: float = 1.0,
+	max_audible_dist: float = 28.0
+) -> Dictionary:
+	var dist := world_pos.distance_to(listener_pos)
+	var db := meow_volume_db_for_distance(dist, max_audible_dist)
+	if dist > maxf(1.0, max_audible_dist):
+		return {"played": false, "distance": dist, "volume_db": db}
+	if sound_bank == null:
+		sound_bank = SoundBank.new()
+	var stream: AudioStream = sound_bank.get_sfx_stream("cat_meow")
+	if stream == null or spatial_pool.is_empty():
+		return {"played": false, "distance": dist, "volume_db": db}
+	var voice: AudioStreamPlayer3D = spatial_pool[_spatial_cursor % spatial_pool.size()]
+	_spatial_cursor = (_spatial_cursor + 1) % spatial_pool.size()
+	voice.max_distance = maxf(8.0, max_audible_dist + 4.0)
+	voice.unit_size = 5.0
+	voice.volume_db = db
+	voice.pitch_scale = clampf(pitch_scale, 0.82, 1.28)
+	voice.global_position = world_pos
+	voice.stream = stream
+	voice.play()
+	return {"played": true, "distance": dist, "volume_db": db}
 
 
 func available_themes() -> Array[String]:

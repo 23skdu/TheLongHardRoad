@@ -23,6 +23,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	if audio != null and audio.has_method("stop_all"):
+		audio.stop_all()
 	SaveData.delete_slot(0)
 	SaveData.delete_slot(1)
 
@@ -126,6 +128,7 @@ func test_set_3_lava_hazards_toll_gate_and_callbacks() -> void:
 	level._build_environment_and_maze()
 	level._spawn_player()
 	level._spawn_enemies_and_boss()
+	level._spawn_zagreus()
 	level._spawn_landmarks()
 	level._setup_hud()
 	var b: MeshInstance3D = level._spawn_beacon("TmpBeacon", Vector3.ZERO, Color.RED)
@@ -176,3 +179,21 @@ func test_set_3_past_life_relic_world_drops_fire_resist_medallion_and_locket() -
 	level.player.last_weapon_id = "gladius"
 	level._on_enemy_defeated(null, 5)
 	assert_almost_eq(gm.vitals.health, 55.0, 0.01)
+
+
+func test_zagreus_spawns_on_all_18_levels_and_is_unattackable() -> void:
+	for s in range(1, 4):
+		for l in range(1, 7):
+			assert_true(level.build_level(s, l, gm, audio, null))
+			assert_not_null(level.zagreus, "Zagreus must exist on Set %d Level %d" % [s, l])
+			assert_eq(level.zagreus.name, "Zagreus")
+			assert_false(level.zagreus.can_attack())
+			assert_false(level.zagreus.can_be_attacked())
+			assert_false(level.zagreus in level.enemies)
+			assert_false(level.zagreus in level.all_targets())
+	# Stepping Zagreus in Level 18 leaves fading red paw prints and never harms player.
+	var hp_before: float = gm.vitals.health
+	for _i in range(20):
+		level.zagreus.step_cat(0.1, level.player.position, audio)
+	assert_gt(level.zagreus.active_paw_print_count(), 0)
+	assert_almost_eq(gm.vitals.health, hp_before, 0.001)
