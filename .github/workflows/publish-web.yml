@@ -1,11 +1,14 @@
-name: Deploy Web to GitHub Pages
+name: Publish Web Build
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: github-pages
@@ -13,16 +16,12 @@ concurrency:
 
 jobs:
   build:
-    name: Export web build
+    name: Verify and export web build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
     container:
       image: barichello/godot-ci:4.7.2
-
     steps:
-      - name: Checkout
+      - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,8 +45,11 @@ jobs:
           make build-web GIT_SHA="$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
           make smoke-web
 
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
 
@@ -55,15 +57,10 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      pages: write
-      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Deploy
+      - name: Deploy Pages artifact
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        uses: actions/deploy-pages@v5
