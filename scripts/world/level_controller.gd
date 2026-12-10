@@ -496,6 +496,23 @@ func collect_nearby_drops(ppos: Vector3) -> int:
 	return count
 
 
+func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
+	var count := 0
+	for pm in pickup_markers:
+		if not bool(pm["collected"]) and ppos.distance_squared_to(pm["pos"]) <= max_dist_sq:
+			pm["collected"] = true
+			if pm["node"] != null and is_instance_valid(pm["node"]):
+				pm["node"].visible = false
+			pm["pickup"].apply_to(gm_ref)
+			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
+				audio_ref.play_named_sfx("coin_pickup")
+			count += 1
+	if count > 0:
+		_hud_dirty = true
+		_refresh_hud()
+	return count
+
+
 func check_lava_hazard(ppos: Vector3, delta: float) -> bool:
 	if lava_hazards.is_empty() or player == null:
 		return false
@@ -558,17 +575,8 @@ func interact_nearby() -> String:
 			_hud_dirty = true
 			return "clue"
 
-	for pm in pickup_markers:
-		if not bool(pm["collected"]) and ppos.distance_squared_to(pm["pos"]) <= 9.0:
-			pm["collected"] = true
-			if pm["node"] != null and is_instance_valid(pm["node"]):
-				pm["node"].visible = false
-			pm["pickup"].apply_to(gm_ref)
-			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
-				audio_ref.play_named_sfx("coin_pickup")
-			_hud_dirty = true
-			_refresh_hud()
-			return "pickup"
+	if collect_nearby_pickups(ppos, 9.0) > 0:
+		return "pickup"
 
 	if not checkpoint_triggered and ppos.distance_squared_to(checkpoint_pos) <= 10.24:
 		checkpoint_triggered = true
@@ -859,6 +867,7 @@ func _physics_process(delta: float) -> void:
 
 	var ppos: Vector3 = player.position
 	collect_nearby_drops(ppos)
+	collect_nearby_pickups(ppos)
 	check_lava_hazard(ppos, delta)
 	if zagreus != null and is_instance_valid(zagreus):
 		zagreus.step_cat(delta, ppos, audio_ref)

@@ -197,3 +197,19 @@ func test_zagreus_spawns_on_all_18_levels_and_is_unattackable() -> void:
 		level.zagreus.step_cat(0.1, level.player.position, audio)
 	assert_gt(level.zagreus.active_paw_print_count(), 0)
 	assert_almost_eq(gm.vitals.health, hp_before, 0.001)
+
+
+func test_walkover_pickups_heal_without_interact() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	var health_marker: Dictionary = {}
+	for pm in level.pickup_markers:
+		if pm["pickup"].type == Pickup.Type.HEALTH:
+			health_marker = pm
+			break
+	assert_false(health_marker.is_empty(), "Level must spawn at least one health pickup")
+	gm.vitals.health = 50.0
+	level.player.position = health_marker["pos"]
+	level._physics_process(0.016)
+	assert_true(bool(health_marker["collected"]))
+	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
+	assert_eq(level.collect_nearby_pickups(health_marker["pos"]), 0)
