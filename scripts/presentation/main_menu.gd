@@ -1,7 +1,7 @@
 extends Control
 
 ## Main menu presentation with bloody skull emblem, flickering Hell flame
-## backdrop, New Game ("Ascent To Live Again"), Continue from Save Slot, non-overlapping
+## backdrop, New Game ("Ascend"), Continue from Save Slot, non-overlapping
 ## Settings & Accessibility modal, and version/commit SHA display.
 
 const LevelTransition := preload("res://scripts/gameplay/level_transition.gd")
