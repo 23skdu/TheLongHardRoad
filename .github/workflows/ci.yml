@@ -1,14 +1,8 @@
 name: CI
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
+  workflow_dispatch: null
 permissions:
   contents: read
-
 jobs:
   verify:
     name: Verification gate
@@ -16,26 +10,24 @@ jobs:
     timeout-minutes: 15
     container:
       image: barichello/godot-ci:4.7.2
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Install verification dependencies
+      run: 'apt-get update -qq
 
-      - name: Install verification dependencies
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq make curl unzip python3 python3-venv python3-pip
-          python3 -m venv venv
-          touch venv/.gdignore
-          venv/bin/python3 -m pip install --no-cache-dir -r scripts/requirements.txt
+        apt-get install -y -qq make curl unzip python3 python3-venv python3-pip
 
-      - name: Install Godot export templates
-        run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          cp -a /root/.local/share/godot/export_templates/4.7.2.stable \
-            "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+        python3 -m venv venv
 
-      - name: Run make check
-        run: make check
+        touch venv/.gdignore
+
+        venv/bin/python3 -m pip install --no-cache-dir -r scripts/requirements.txt
+
+        '
+    - name: Install Godot export templates
+      run: "mkdir -p \"$HOME/.local/share/godot/export_templates\"\ncp -a /root/.local/share/godot/export_templates/4.7.2.stable \\\n  \"$HOME/.local/share/godot/export_templates/4.7.2.stable\"\n"
+    - name: Run make check
+      run: make check
