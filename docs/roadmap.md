@@ -2,7 +2,7 @@
 
 This document tracks all completed work, gap analyses, and planned visual
 upgrades. Completed Milestones 0-18 and `v1.1.0` are verified with `make check`
-(257 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
+(259 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
 plus runtime GDScript line and branch coverage).
 
 ## Status
@@ -29,6 +29,14 @@ plus runtime GDScript line and branch coverage).
     >=65% branch; currently 90.8% lines / 67.9% branches across all 39 core
     scripts) with LCOV/JSON export (`make gd-coverage`) and 100% Python unit
     test coverage.
+
+## Recent Updates (2026-12-09)
+
+- Main menu start button renamed to `"Ascend"`.
+- Health boosts and ammo pickups (`collect_nearby_pickups()`) are collected
+  automatically when walked over (no `E` interact required).
+- Defeating a level boss automatically transitions to the next level (unless a
+  Set 3 passage toll is not yet paid).
 
 ## Gap Analysis (2026-11-27)
 

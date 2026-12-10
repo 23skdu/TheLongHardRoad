@@ -141,8 +141,8 @@ Hell.
 2. Explore, fight lesser demons, and discover clues.
 3. Reach the boss arena at the maze's end.
 4. Defeat the boss.
-5. Reclaim the body part or equipment; receive a clue about your identity.
-6. Advance to the next maze.
+5. Reclaim the body part, equipment, or relic and receive an identity clue.
+6. Advance automatically to the next maze (or pay an unpaid Set 3 toll).
 
 ## 5.5 Currency and Economy
 
@@ -153,22 +153,25 @@ Hell.
 
 ## 5.6 Maze Landmarks and Pickups
 
-Maze corridors and the boss arena are dotted with small glowing objects that
-the player can walk over or interact with (`E`). Their color identifies their
-purpose:
+Maze corridors and the boss arena contain glowing pickups and interactive
+landmarks. **Health pickups, ammunition pickups, and coin/relic drops are
+collected automatically when walked over**, while shrines, checkpoints, lore
+plaques, and toll-gated exit portals are activated with `E` (`Interact`):
 
 | Color | Object | Effect |
 | ----- | ------ | ------ |
-| Green cylinder | Ammunition pickup | +12 rounds of random ammo type |
-| Yellow cylinder | Health pickup | Restores 25 HP ("Soul Draught") |
-| Yellow beacon | Soul Shrine | Spend coins on blessings |
-| Cyan beacon | Checkpoint | Autosaves progress to slot 0 |
-| Purple beacon | Exit portal | Unlocks after level boss defeated |
-| Yellow-orange plaque | Lore clue | Carved obsidian plaque |
-| Gold/silver/copper cylinder | Coin drop | From defeated ghost's tongue |
+| Green cylinder | Ammunition pickup | +12 rounds on walk-over |
+| Yellow cylinder | Health pickup | Restores 25 HP on walk-over |
+| Yellow beacon | Soul Shrine | Spend coins on blessings (`E`) |
+| Cyan beacon | Checkpoint | Autosaves progress to slot 0 (`E`) |
+| Purple beacon | Exit portal | Auto-advances on boss defeat |
+| Yellow-orange plaque | Lore clue | Carved obsidian plaque (`E`) |
+| Gold/silver/copper cylinder | Coin drop | Auto-collected on walk-over |
 
 Green and yellow pickups are the two most common free-standing items found
-throughout every maze; green means ammunition, yellow means healing.
+throughout every maze; green means ammunition, yellow means healing. Defeating
+the level boss immediately advances to the next level (unless a Set 3 passage
+toll still needs to be paid at the exit portal).
 
 ## 5.7 Zagreus — The Flaming Cat of Hell
 
