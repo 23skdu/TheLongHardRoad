@@ -213,3 +213,23 @@ func test_walkover_pickups_heal_without_interact() -> void:
 	assert_true(bool(health_marker["collected"]))
 	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
 	assert_eq(level.collect_nearby_pickups(health_marker["pos"]), 0)
+
+
+class MockSceneSwitcher extends RefCounted:
+	var last_path: String = ""
+	var call_count: int = 0
+	func go_to(path: String) -> void:
+		last_path = path
+		call_count += 1
+
+
+func test_defeating_boss_automatically_advances_to_next_level() -> void:
+	var switcher := MockSceneSwitcher.new()
+	assert_true(level.build_level(1, 1, gm, audio, switcher))
+	level.boss_actor.receive_damage(500.0, gm)
+	assert_true(level.exit_unlocked)
+	assert_eq(switcher.call_count, 1)
+	assert_eq(switcher.last_path, "res://scenes/set1_level2.tscn")
+	assert_eq(gm.current_level, 2)
+	assert_eq(level.try_exit_level(), "res://scenes/set1_level2.tscn")
+	assert_eq(switcher.call_count, 1)

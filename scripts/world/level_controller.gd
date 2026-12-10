@@ -57,6 +57,7 @@ var shrine_pos: Vector3 = Vector3.ZERO
 var has_shrine: bool = false
 var exit_pos: Vector3 = Vector3.ZERO
 var exit_unlocked: bool = false
+var _level_exited: bool = false
 var hud: Node = null
 var boss_engaged: bool = false
 var _hud_dirty: bool = true
@@ -128,6 +129,7 @@ func build_level(
 	lava_hazards.clear()
 	checkpoint_triggered = false
 	exit_unlocked = false
+	_level_exited = false
 	boss_engaged = false
 	_hud_dirty = true
 	_last_player_cell = Vector2i(-1, -1)
@@ -599,19 +601,22 @@ func interact_nearby() -> String:
 	return ""
 
 
-func try_exit_level() -> String:
+func try_exit_level(show_blocked_banner: bool = true) -> String:
 	if not exit_unlocked:
-		if hud != null:
+		if show_blocked_banner and hud != null:
 			hud.show_banner("Defeat the maze boss to unseal the exit.")
 		return "locked"
+	var next_scene := LevelTransition.next_path(set_number, level_number)
+	if _level_exited:
+		return "victory" if next_scene == "" else next_scene
 	var toll := int(level_spec.get("toll_cost", 0))
 	if toll > 0 and gm_ref != null and not gm_ref.has_paid_toll(set_number, level_number):
 		if not gm_ref.pay_passage_toll(set_number, level_number, toll):
-			if hud != null:
+			if show_blocked_banner and hud != null:
 				hud.show_banner("Passage toll requires %d coins." % toll)
 			return "toll_required"
 
-	var next_scene := LevelTransition.next_path(set_number, level_number)
+	_level_exited = true
 	if telemetry != null:
 		telemetry.complete_level(_level_elapsed)
 	if gm_ref != null:
@@ -720,6 +725,7 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 			hud.show_victory_screen(mem)
 	_hud_dirty = true
 	_refresh_hud()
+	try_exit_level(false)
 
 
 func _on_player_damaged(info: Dictionary) -> void:
