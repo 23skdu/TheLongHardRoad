@@ -1,5 +1,8 @@
 # The Long Hard Road — Roadmap
 
+This project is released under the [Unlicense](https://unlicense.org).
+
+
 This document tracks all completed work, gap analyses, and planned visual
 upgrades. Completed Milestones 0-18 and `v1.1.0` are verified with `make check`
 (259 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
