@@ -292,6 +292,31 @@ func test_walkover_armor_pickups_restores_and_left_at_full_armor() -> void:
 	assert_false(bool(armor_markers[1]["collected"]))
 
 
+func test_pickup_magnetism_drifts_nearby_health_toward_player() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	var start_pos := Vector3(20.0, 0.0, 20.0)
+	var node: MeshInstance3D = level._spawn_beacon("MagnetTestBeacon", start_pos, Color(1.0, 0.90, 0.20))
+	level.pickup_markers.clear()
+	level.pickup_markers.append({
+		"pos": start_pos,
+		"pickup": Pickup.new(Pickup.Type.HEALTH, 25.0),
+		"collected": false,
+		"node": node,
+	})
+	var health_marker: Dictionary = level.pickup_markers[0]
+	gm.vitals.health = 50.0
+	var near_pos: Vector3 = start_pos + Vector3(3.0, 0.0, 0.0)
+	assert_eq(level.collect_nearby_pickups(near_pos, 6.25, 0.5), 0)
+	assert_false(bool(health_marker["collected"]))
+	assert_almost_eq(gm.vitals.health, 50.0, 0.001)
+	assert_lt(near_pos.distance_to(health_marker["pos"]), 3.0)
+	var node_pos: Vector3 = (health_marker["node"] as Node3D).global_position
+	assert_almost_eq(node_pos.distance_to(health_marker["pos"] + Vector3(0.0, 0.55, 0.0)), 0.0, 0.01)
+	# Walking onto the drifted draught still collects and heals.
+	assert_eq(level.collect_nearby_pickups(health_marker["pos"]), 1)
+	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
+
+
 func test_separate_enemies_pushes_overlapping_enemies_apart() -> void:
 	assert_true(level.build_level(1, 1, gm, audio, null))
 	assert_gte(level.enemies.size(), 2)

@@ -524,12 +524,12 @@ func collect_nearby_drops(ppos: Vector3) -> int:
 	return count
 
 
-func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
+func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25, delta: float = 0.016) -> int:
 	var count := 0
 	var total_gained := 0.0
 	var total_armor_gained := 0.0
 	for pm in pickup_markers:
-		if bool(pm["collected"]) or ppos.distance_squared_to(pm["pos"]) > max_dist_sq:
+		if bool(pm["collected"]):
 			continue
 		var pickup: RefCounted = pm["pickup"]
 		var is_health: bool = pickup != null and int(pickup.type) == Pickup.Type.HEALTH
@@ -538,6 +538,20 @@ func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
 			continue  # Leave the draught in place until health is actually missing.
 		if is_armor and _armor_is_full():
 			continue  # Leave the plate in place until armor is actually missing.
+		var dist_sq := ppos.distance_squared_to(pm["pos"])
+		if dist_sq > max_dist_sq:
+			# Pickup magnetism: nearby items drift toward the player so a
+			# near-miss pass still scoops them up (walk-over, reinforced).
+			if dist_sq <= 16.0:
+				var to_player: Vector3 = ppos - pm["pos"]
+				to_player.y = 0.0
+				var dist: float = to_player.length()
+				if dist > 0.05:
+					var new_pos: Vector3 = pm["pos"] + to_player.normalized() * minf(3.5 * maxf(0.0, delta), dist)
+					pm["pos"] = new_pos
+					if pm["node"] != null and is_instance_valid(pm["node"]) and pm["node"] is Node3D:
+						(pm["node"] as Node3D).global_position = new_pos + Vector3(0.0, 0.55, 0.0)
+			continue
 		var hp_before := _current_health()
 		var armor_before := _current_armor()
 		pm["collected"] = true

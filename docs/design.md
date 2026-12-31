@@ -172,7 +172,9 @@ Shrine shop (and a still-locked exit) uses `E` (`Interact`):
 
 Green and yellow pickups are the two most common free-standing items found
 throughout every maze; green means ammunition, yellow means healing. A health
-pickup passed over at full health is left in place for later. Gaining health
+pickup passed over at full health is left in place for later (likewise armor
+plates at full armor), and uncollected pickups within 4m drift toward the
+player. Gaining health
 is made obvious with a green heal flash across the screen edges, a floating
 `+N HP` label under the crosshair, a "Health restored" banner for pickups,
 and a distinct heal chime. Set 1 mazes spawn mostly health draughts (Level 2

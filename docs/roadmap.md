@@ -69,7 +69,7 @@ tests and committed separately; this roadmap commit is pushed first.
   pushes overlapping enemies apart so packs never occupy one cell.
 - [x] **Step 5 — Armor pickups:** blue walk-over pickups restore 20 armor
   in Sets 2-3 (`Pickup.Type.ARMOR`), left in place at full armor.
-- [ ] **Step 6 — Pickup magnetism:** nearby uncollected pickups drift
+- [x] **Step 6 — Pickup magnetism:** nearby uncollected pickups drift
   toward the player within 4m, reinforcing walk-over collection.
 - [ ] **Step 7 — Hitmarker:** a brief crosshair hitmarker flashes on HUD
   whenever a player attack lands (`HudOverlay.trigger_hitmarker()`).
