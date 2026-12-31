@@ -643,7 +643,7 @@ func _setup_hud() -> void:
 	hud.upgrade_purchased.connect(_on_upgrade_purchased)
 	hud.save_requested.connect(_on_save_requested)
 	hud.screenshot_requested.connect(_on_screenshot_requested)
-	hud.set_minimap_data(maze_data["grid"], maze_data["spawn"], maze_data["boss_cell"])
+	hud.set_minimap_data(maze_data["grid"], maze_data["spawn"], maze_data["boss_cell"], maze_data["exit_cell"], maze_data["checkpoint"])
 	_last_player_cell = maze_data["spawn"]
 	_refresh_hud()
 
@@ -988,7 +988,7 @@ func _refresh_hud() -> void:
 		var cur_cell := world_to_cell(player.position)
 		if cur_cell != _last_player_cell:
 			_last_player_cell = cur_cell
-			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"])
+			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"], maze_data["exit_cell"], maze_data["checkpoint"])
 	_hud_dirty = false
 
 
@@ -1087,6 +1087,6 @@ func _physics_process(delta: float) -> void:
 	if cur_cell != _last_player_cell:
 		_last_player_cell = cur_cell
 		if hud != null and not maze_data.is_empty():
-			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"])
+			hud.set_minimap_data(maze_data["grid"], cur_cell, maze_data["boss_cell"], maze_data["exit_cell"], maze_data["checkpoint"])
 	if _hud_dirty:
 		_refresh_hud()

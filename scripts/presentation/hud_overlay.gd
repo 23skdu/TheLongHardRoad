@@ -92,6 +92,8 @@ var _cached_level: int = 0
 var minimap_grid: Array = []
 var minimap_player_cell: Vector2i = Vector2i(1, 1)
 var minimap_boss_cell: Vector2i = Vector2i(-1, -1)
+var minimap_exit_cell: Vector2i = Vector2i(-1, -1)
+var minimap_checkpoint_cell: Vector2i = Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -860,12 +862,14 @@ func bake_minimap_texture(grid: Array) -> ImageTexture:
 	return minimap_wall_texture
 
 
-func set_minimap_data(grid: Array, player_cell: Vector2i, boss_cell: Vector2i) -> void:
+func set_minimap_data(grid: Array, player_cell: Vector2i, boss_cell: Vector2i, exit_cell: Vector2i = Vector2i(-1, -1), checkpoint_cell: Vector2i = Vector2i(-1, -1)) -> void:
 	var grid_changed := minimap_grid != grid or minimap_wall_texture == null
-	var marker_changed := minimap_player_cell != player_cell or minimap_boss_cell != boss_cell
+	var marker_changed := minimap_player_cell != player_cell or minimap_boss_cell != boss_cell or minimap_exit_cell != exit_cell or minimap_checkpoint_cell != checkpoint_cell
 	minimap_grid = grid
 	minimap_player_cell = player_cell
 	minimap_boss_cell = boss_cell
+	minimap_exit_cell = exit_cell
+	minimap_checkpoint_cell = checkpoint_cell
 	if grid_changed:
 		bake_minimap_texture(grid)
 	if (grid_changed or marker_changed) and minimap_panel != null:
@@ -1136,6 +1140,13 @@ func _draw_minimap() -> void:
 	var boss_col := Color(0.95, 0.45, 0.05) if colorblind_enabled else Color(1.0, 0.15, 0.15)
 	if minimap_boss_cell.x >= 0:
 		minimap_panel.draw_rect(Rect2(minimap_boss_cell.x * cell_px, minimap_boss_cell.y * cell_px, cell_px, cell_px), boss_col)
+	if minimap_exit_cell.x >= 0:
+		var exit_rect := Rect2(minimap_exit_cell.x * cell_px, minimap_exit_cell.y * cell_px, cell_px, cell_px)
+		minimap_panel.draw_rect(exit_rect, Color(0.85, 0.12, 0.92) if not colorblind_enabled else Color(0.70, 0.30, 1.0))
+	if minimap_checkpoint_cell.x >= 0:
+		var inset := cell_px * 0.25
+		var cp_rect := Rect2(minimap_checkpoint_cell.x * cell_px + inset, minimap_checkpoint_cell.y * cell_px + inset, cell_px - inset * 2.0, cell_px - inset * 2.0)
+		minimap_panel.draw_rect(cp_rect, Color(0.25, 0.78, 1.0) if not colorblind_enabled else Color(0.95, 0.85, 0.12))
 	minimap_panel.draw_rect(Rect2(minimap_player_cell.x * cell_px, minimap_player_cell.y * cell_px, cell_px, cell_px), player_col)
 
 

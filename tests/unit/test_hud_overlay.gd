@@ -45,6 +45,9 @@ func test_hud_updates_vitals_portrait_dialogue_vision_and_cached_minimap() -> vo
 	assert_true(hud.minimap_panel.draw.is_connected(hud._draw_minimap))
 	assert_eq(hud.minimap_player_cell, maze["spawn"])
 	assert_eq(hud.minimap_boss_cell, maze["boss_cell"])
+	hud.set_minimap_data(maze["grid"], maze["spawn"], maze["boss_cell"], maze["exit_cell"], maze["checkpoint"])
+	assert_eq(hud.minimap_exit_cell, maze["exit_cell"])
+	assert_eq(hud.minimap_checkpoint_cell, maze["checkpoint"])
 
 	hud.show_banner("Memory Unlocked", 3.0)
 	assert_eq(hud.banner_label.text, "Memory Unlocked")
