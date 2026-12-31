@@ -74,6 +74,7 @@ func test_interact_clues_pickups_world_drops_boss_defeat_and_exit() -> void:
 	assert_eq(gm.clues.size(), 1)
 
 	level.player.position = level.pickup_markers[0]["pos"]
+	gm.vitals.health = 50.0
 	assert_eq(level.interact_nearby(), "pickup")
 
 	level.player.position = level.checkpoint_pos
@@ -267,6 +268,28 @@ func test_level2_arena_health_and_full_heal_on_boss_defeat() -> void:
 	assert_almost_eq(gm.vitals.health, gm.vitals.max_health, 0.01)
 	assert_eq(level.hud.heal_label.text, "+85 HP")
 	assert_true(level.hud.banner_label.text.contains("Fully healed"))
+
+
+func test_walkover_armor_pickups_restores_and_left_at_full_armor() -> void:
+	assert_true(level.build_level(2, 1, gm, audio, null))
+	var armor_markers: Array = []
+	for pm in level.pickup_markers:
+		if pm["pickup"].type == Pickup.Type.ARMOR:
+			armor_markers.append(pm)
+	assert_gte(armor_markers.size(), 2)
+	gm.vitals.armor = 10.0
+	assert_false(level._armor_is_full())
+	assert_almost_eq(level._current_armor(), 10.0, 0.001)
+	level.player.position = armor_markers[0]["pos"]
+	assert_eq(level.collect_nearby_pickups(armor_markers[0]["pos"]), 1)
+	assert_true(bool(armor_markers[0]["collected"]))
+	assert_almost_eq(gm.vitals.armor, 30.0, 0.01)
+	# At full armor the next plate stays in place until armor is missing.
+	gm.vitals.armor = gm.vitals.max_armor
+	assert_true(level._armor_is_full())
+	level.player.position = armor_markers[1]["pos"]
+	level._physics_process(0.016)
+	assert_false(bool(armor_markers[1]["collected"]))
 
 
 func test_separate_enemies_pushes_overlapping_enemies_apart() -> void:

@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Generic pickup covering coins, reclaimed body parts, Set 2 equipment
-## (including the capstone Magic Spear), Set 3 past-life relics, and ammunition.
+## (including the capstone Magic Spear), Set 3 past-life relics, ammunition,
+## health draughts, and armor plates.
 
 class Type:
 	const COIN := 0
@@ -11,12 +12,13 @@ class Type:
 	const RELIC := 4
 	const HEALTH := 5
 	const HEAL := 5
+	const ARMOR := 6
 
 	static func values() -> Array[int]:
-		return [COIN, BODY_PART, EQUIPMENT, AMMO, RELIC, HEALTH]
+		return [COIN, BODY_PART, EQUIPMENT, AMMO, RELIC, HEALTH, ARMOR]
 
 	static func size() -> int:
-		return 6
+		return 7
 
 var type: int = Type.COIN
 var value: Variant = null
@@ -67,3 +69,13 @@ func apply_to(gm: Object) -> void:
 					amount = float(amt_val)
 			if amount > 0.0 and "vitals" in gm and gm.vitals != null and gm.vitals.has_method("heal"):
 				gm.vitals.heal(amount)
+		Type.ARMOR:
+			var armor_amount: float = 0.0
+			if value is int or value is float:
+				armor_amount = float(value)
+			elif value is Dictionary:
+				var armor_val: Variant = value.get("amount", 0.0)
+				if armor_val is int or armor_val is float:
+					armor_amount = float(armor_val)
+			if armor_amount > 0.0 and "vitals" in gm and gm.vitals != null and gm.vitals.has_method("add_armor"):
+				gm.vitals.add_armor(armor_amount)

@@ -78,6 +78,22 @@ func test_pickup_type_values_are_available() -> void:
 	var vals: Array = Pickup.Type.values()
 	assert_eq(vals.size(), Pickup.Type.size())
 	assert_true(vals.has(Pickup.Type.HEALTH))
+	assert_true(vals.has(Pickup.Type.ARMOR))
+
+
+func test_armor_pickup_restores_armor_and_ignores_malformed() -> void:
+	var gm = load("res://scripts/autoload/game_manager.gd").new()
+	gm.vitals.armor = 10.0
+	Pickup.new(Pickup.Type.ARMOR, 20.0).apply_to(gm)
+	assert_almost_eq(gm.vitals.armor, 30.0, 0.001)
+	Pickup.new(Pickup.Type.ARMOR, {"amount": 15}).apply_to(gm)
+	assert_almost_eq(gm.vitals.armor, 45.0, 0.001)
+	Pickup.new(Pickup.Type.ARMOR, -10.0).apply_to(gm)
+	Pickup.new(Pickup.Type.ARMOR, "plate").apply_to(gm)
+	assert_almost_eq(gm.vitals.armor, 45.0, 0.001)
+	gm.vitals.add_armor(9999.0)
+	assert_almost_eq(gm.vitals.armor, gm.vitals.max_armor, 0.001)
+	gm.free()
 
 func test_past_life_relic_pickup_and_malformed_ignored() -> void:
 	var gm = load("res://scripts/autoload/game_manager.gd").new()

@@ -162,6 +162,7 @@ Shrine shop (and a still-locked exit) uses `E` (`Interact`):
 | Color | Object | Effect |
 | ----- | ------ | ------ |
 | Green cylinder | Ammunition pickup | +12 rounds on walk-over |
+| Blue cylinder | Armor pickup | Restores 20 armor on walk-over (Sets 2-3) |
 | Yellow cylinder | Health pickup | Restores 25 HP on walk-over |
 | Yellow beacon | Soul Shrine | Spend coins on blessings (`E`) |
 | Cyan beacon | Checkpoint | Autosaves progress to slot 0 on walk-over |

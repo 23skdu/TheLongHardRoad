@@ -67,7 +67,7 @@ tests and committed separately; this roadmap commit is pushed first.
   boss pulse (accent spin + rig flare), not just a banner and roar.
 - [x] **Step 4 — Enemy separation:** `LevelController.separate_enemies()`
   pushes overlapping enemies apart so packs never occupy one cell.
-- [ ] **Step 5 — Armor pickups:** blue walk-over pickups restore 20 armor
+- [x] **Step 5 — Armor pickups:** blue walk-over pickups restore 20 armor
   in Sets 2-3 (`Pickup.Type.ARMOR`), left in place at full armor.
 - [ ] **Step 6 — Pickup magnetism:** nearby uncollected pickups drift
   toward the player within 4m, reinforcing walk-over collection.

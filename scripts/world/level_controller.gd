@@ -425,13 +425,21 @@ func _spawn_landmarks() -> void:
 	for i in range(pickup_cells.size()):
 		var pos := cell_to_world(pickup_cells[i])
 		# Set 1 starts with only ghost limbs, so most pickups are health
-		# draughts; later sets split evenly between health and ammo.
-		var is_health := (i % 3 != 2) if set_number == 1 else (i % 2 == 1)
-		if is_health:
+		# draughts; later sets rotate health / ammo / armor evenly.
+		var kind: String = ("health" if i % 3 != 2 else "ammo") if set_number == 1 else ["health", "ammo", "armor"][i % 3]
+		if kind == "health":
 			var node := _spawn_beacon("HealthPickup_%d" % i, pos, Color(1.0, 0.90, 0.20))
 			pickup_markers.append({
 				"pos": pos,
 				"pickup": Pickup.new(Pickup.Type.HEALTH, 25.0),
+				"collected": false,
+				"node": node,
+			})
+		elif kind == "armor":
+			var node := _spawn_beacon("ArmorPickup_%d" % i, pos, Color(0.30, 0.55, 1.0))
+			pickup_markers.append({
+				"pos": pos,
+				"pickup": Pickup.new(Pickup.Type.ARMOR, 20.0),
 				"collected": false,
 				"node": node,
 			})
@@ -519,14 +527,19 @@ func collect_nearby_drops(ppos: Vector3) -> int:
 func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
 	var count := 0
 	var total_gained := 0.0
+	var total_armor_gained := 0.0
 	for pm in pickup_markers:
 		if bool(pm["collected"]) or ppos.distance_squared_to(pm["pos"]) > max_dist_sq:
 			continue
 		var pickup: RefCounted = pm["pickup"]
 		var is_health: bool = pickup != null and int(pickup.type) == Pickup.Type.HEALTH
+		var is_armor: bool = pickup != null and int(pickup.type) == Pickup.Type.ARMOR
 		if is_health and _health_is_full():
 			continue  # Leave the draught in place until health is actually missing.
+		if is_armor and _armor_is_full():
+			continue  # Leave the plate in place until armor is actually missing.
 		var hp_before := _current_health()
+		var armor_before := _current_armor()
 		pm["collected"] = true
 		if pm["node"] != null and is_instance_valid(pm["node"]):
 			pm["node"].visible = false
@@ -536,12 +549,18 @@ func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
 			total_gained += maxf(0.0, _current_health() - hp_before)
 			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
 				audio_ref.play_named_sfx("heal_pickup")
+		elif is_armor:
+			total_armor_gained += maxf(0.0, _current_armor() - armor_before)
+			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
+				audio_ref.play_named_sfx("coin_pickup")
 		elif audio_ref != null and audio_ref.has_method("play_named_sfx"):
 			audio_ref.play_named_sfx("coin_pickup")
 		count += 1
 	if count > 0:
 		_hud_dirty = true
 		_refresh_hud()
+	if total_armor_gained > 0.0 and total_gained <= 0.0 and hud != null:
+		hud.show_banner("Armor restored: +%d" % int(round(total_armor_gained)), 2.5)
 	if total_gained > 0.0:
 		_show_heal_feedback(total_gained, true)
 	return count
@@ -556,6 +575,18 @@ func _current_health() -> float:
 func _health_is_full() -> bool:
 	if gm_ref != null and "vitals" in gm_ref and gm_ref.vitals != null:
 		return float(gm_ref.vitals.health) >= float(gm_ref.vitals.max_health) - 0.001
+	return false
+
+
+func _current_armor() -> float:
+	if gm_ref != null and "vitals" in gm_ref and gm_ref.vitals != null:
+		return float(gm_ref.vitals.armor)
+	return 0.0
+
+
+func _armor_is_full() -> bool:
+	if gm_ref != null and "vitals" in gm_ref and gm_ref.vitals != null:
+		return float(gm_ref.vitals.armor) >= float(gm_ref.vitals.max_armor) - 0.001
 	return false
 
 
