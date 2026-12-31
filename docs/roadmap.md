@@ -75,7 +75,7 @@ tests and committed separately; this roadmap commit is pushed first.
   whenever a player attack lands (`HudOverlay.trigger_hitmarker()`).
 - [x] **Step 8 — Minimap markers:** exit portal (purple) and checkpoint
   (cyan) markers drawn on the live minimap alongside player and boss.
-- [ ] **Step 9 — Low-health heartbeat:** below 25% HP the screen-edge
+- [x] **Step 9 — Low-health heartbeat:** below 25% HP the screen-edge
   vignette pulses like a heartbeat until healed above the threshold.
 - [ ] **Step 10 — Auto-pause on focus loss:** losing window focus during
   play opens the pause menu, matching the Esc pause path.

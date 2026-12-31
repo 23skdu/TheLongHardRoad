@@ -78,6 +78,8 @@ var text_scale_factor: float = 1.0
 static var _roman_border_tex_cache: ImageTexture = null
 var damage_flash_alpha: float = 0.0
 var heal_flash_alpha: float = 0.0
+var low_health_warning: bool = false
+var _low_hp_time: float = 0.0
 var heal_timer: float = 0.0
 var hitmarker_timer: float = 0.0
 var heal_amount_shown: float = 0.0
@@ -803,6 +805,8 @@ func update_hud(
 	set_level_header(set_num, level_num)
 	weapon_label.text = weapon_text
 	if gm_ref != null:
+		var hp_ratio := float(gm_ref.vitals.health) / maxf(1.0, float(gm_ref.vitals.max_health))
+		low_health_warning = hp_ratio > 0.0 and hp_ratio <= 0.25
 		status_label.text = "HP: %d/%d | Armor: %d/%d" % [
 			int(round(gm_ref.vitals.health)),
 			int(round(gm_ref.vitals.max_health)),
@@ -1155,6 +1159,14 @@ func _process(delta: float) -> void:
 		damage_flash_alpha = maxf(0.0, damage_flash_alpha - delta * 2.2)
 		if haze_mat != null:
 			haze_mat.set_shader_parameter("damage_flash", damage_flash_alpha)
+	if low_health_warning:
+		_low_hp_time += delta
+		if damage_flash_alpha <= 0.0 and haze_mat != null:
+			haze_mat.set_shader_parameter("damage_flash", 0.16 + 0.12 * sin(_low_hp_time * 6.0))
+	elif _low_hp_time > 0.0:
+		_low_hp_time = 0.0
+		if damage_flash_alpha <= 0.0 and haze_mat != null:
+			haze_mat.set_shader_parameter("damage_flash", 0.0)
 	if heal_flash_alpha > 0.0:
 		heal_flash_alpha = maxf(0.0, heal_flash_alpha - delta * 1.4)
 		if haze_mat != null:

@@ -214,6 +214,7 @@ labyrinth across all **18 levels** (Sets 1, 2, and 3):
 - Killed enemies and bosses play a death animation (fall, spin, limb flail,
   sink, and shrink) instead of vanishing instantly; bosses fall slower.
 - Landed player hits flash a brief crosshair hitmarker on the HUD.
+- Below 25% health the screen edges pulse like a heartbeat until healed.
 - Damage scales with real reclaimed limbs replacing ghost limbs.
 
 ## 7. Clues and Lore

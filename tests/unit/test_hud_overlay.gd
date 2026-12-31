@@ -77,6 +77,16 @@ func test_hud_updates_vitals_portrait_dialogue_vision_and_cached_minimap() -> vo
 	hud._process(1.0)
 	assert_false(hud.hitmarker_label.visible)
 	assert_lte(hud.hitmarker_timer, 0.0)
+	gm.vitals.health = 10.0
+	hud.update_hud(1, 1, "Weapon: Left Punch")
+	assert_true(hud.low_health_warning)
+	hud._process(0.1)
+	assert_gt(float(hud.haze_mat.get_shader_parameter("damage_flash")), 0.03)
+	gm.vitals.health = gm.vitals.max_health
+	hud.update_hud(1, 1, "Weapon: Left Punch")
+	assert_false(hud.low_health_warning)
+	hud._process(0.1)
+	assert_almost_eq(float(hud.haze_mat.get_shader_parameter("damage_flash")), 0.0, 0.001)
 
 
 func test_modals_accessibility_and_settings_sliders() -> void:

@@ -21,6 +21,7 @@ func test_fuzz_hud_overlay_updates_and_accessibility() -> void:
 		})
 		assert_gte(hud.text_scale_factor, 0.85)
 		assert_lte(hud.text_scale_factor, 1.5)
+		gm.vitals.health = rng.randf_range(0.0, float(gm.vitals.max_health))
 		hud.update_hud(rng.randi_range(1, 3), rng.randi_range(1, 6), "Weapon %d" % i, "Boss", rng.randf_range(0, 100), 100.0)
 		hud.trigger_damage_flash(rng.randf_range(-1.0, 2.0))
 		assert_gte(hud.damage_flash_alpha, 0.0)
