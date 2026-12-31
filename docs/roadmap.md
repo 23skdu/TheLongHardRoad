@@ -2,10 +2,9 @@
 
 This project is released under the [Unlicense](https://unlicense.org).
 
-
 This document tracks all completed work, gap analyses, and planned visual
 upgrades. Completed Milestones 0-18 and `v1.1.0` are verified with `make check`
-(259 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
+(261 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
 plus runtime GDScript line and branch coverage).
 
 ## Status
@@ -32,6 +31,17 @@ plus runtime GDScript line and branch coverage).
     >=65% branch; currently 90.8% lines / 67.9% branches across all 39 core
     scripts) with LCOV/JSON export (`make gd-coverage`) and 100% Python unit
     test coverage.
+
+## Recent Updates (2026-12-31)
+
+- Characters no longer need to pick items up with `E`: health boosts, ammo,
+  coin/relic drops, lore clues, and checkpoints all trigger on walk-over
+  (`collect_nearby_*()` / `check_checkpoint()` in `LevelController`); only the
+  Soul Shrine shop still uses `E`.
+- Health gains are now obvious: green heal flash, floating `+N HP` label,
+  "Health restored" banner, and a `heal_pickup` chime
+  (`HudOverlay.trigger_heal_feedback()`, `heal_flash` shader uniform).
+- Health pickups passed over at full health stay in place until needed.
 
 ## Recent Updates (2026-12-09)
 

@@ -153,25 +153,30 @@ Hell.
 
 ## 5.6 Maze Landmarks and Pickups
 
-Maze corridors and the boss arena contain glowing pickups and interactive
-landmarks. **Health pickups, ammunition pickups, and coin/relic drops are
-collected automatically when walked over**, while shrines, checkpoints, lore
-plaques, and toll-gated exit portals are activated with `E` (`Interact`):
+Maze corridors and the boss arena contain glowing pickups and landmarks.
+Characters only have to pass over items to use them — no pickup key is
+needed. **Health pickups, ammunition pickups, coin/relic drops, lore clues,
+and checkpoints trigger automatically when walked over**; only the Soul
+Shrine shop (and a still-locked exit) uses `E` (`Interact`):
 
 | Color | Object | Effect |
 | ----- | ------ | ------ |
 | Green cylinder | Ammunition pickup | +12 rounds on walk-over |
 | Yellow cylinder | Health pickup | Restores 25 HP on walk-over |
 | Yellow beacon | Soul Shrine | Spend coins on blessings (`E`) |
-| Cyan beacon | Checkpoint | Autosaves progress to slot 0 (`E`) |
+| Cyan beacon | Checkpoint | Autosaves progress to slot 0 on walk-over |
 | Purple beacon | Exit portal | Auto-advances on boss defeat |
-| Yellow-orange plaque | Lore clue | Carved obsidian plaque (`E`) |
+| Yellow-orange plaque | Lore clue | Carved obsidian plaque, read on walk-over |
 | Gold/silver/copper cylinder | Coin drop | Auto-collected on walk-over |
 
 Green and yellow pickups are the two most common free-standing items found
-throughout every maze; green means ammunition, yellow means healing. Defeating
-the level boss immediately advances to the next level (unless a Set 3 passage
-toll still needs to be paid at the exit portal).
+throughout every maze; green means ammunition, yellow means healing. A health
+pickup passed over at full health is left in place for later. Gaining health
+is made obvious with a green heal flash across the screen edges, a floating
+`+N HP` label under the crosshair, a "Health restored" banner for pickups,
+and a distinct heal chime. Defeating the level boss immediately advances to
+the next level (unless a Set 3 passage toll still needs to be paid at the
+exit portal).
 
 ## 5.7 Zagreus — The Flaming Cat of Hell
 
