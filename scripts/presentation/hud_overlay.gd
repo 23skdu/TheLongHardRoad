@@ -42,6 +42,8 @@ var boss_bar: ProgressBar = null
 var boss_label: Label = null
 var banner_label: Label = null
 var heal_label: Label = null
+var crosshair_label: Label = null
+var hitmarker_label: Label = null
 var dialogue_panel: PanelContainer = null
 var dialogue_label: Label = null
 var vision_panel: PanelContainer = null
@@ -77,6 +79,7 @@ static var _roman_border_tex_cache: ImageTexture = null
 var damage_flash_alpha: float = 0.0
 var heal_flash_alpha: float = 0.0
 var heal_timer: float = 0.0
+var hitmarker_timer: float = 0.0
 var heal_amount_shown: float = 0.0
 var banner_timer: float = 0.0
 var dialogue_timer: float = 0.0
@@ -267,6 +270,25 @@ func build_ui() -> void:
 	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_control.add_child(crosshair)
+	crosshair_label = crosshair
+
+	# Hitmarker flashed over the crosshair whenever a player attack lands.
+	hitmarker_label = _make_label("HitmarkerLabel", "X")
+	hitmarker_label.anchor_left = 0.5
+	hitmarker_label.anchor_right = 0.5
+	hitmarker_label.anchor_top = 0.5
+	hitmarker_label.anchor_bottom = 0.5
+	hitmarker_label.offset_left = -14.0
+	hitmarker_label.offset_top = -18.0
+	hitmarker_label.offset_right = 14.0
+	hitmarker_label.offset_bottom = 18.0
+	hitmarker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hitmarker_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hitmarker_label.add_theme_font_size_override("font_size", 28)
+	hitmarker_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	hitmarker_label.visible = false
+	hitmarker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_control.add_child(hitmarker_label)
 
 	# Floating "+HP" heal feedback just below the crosshair so health gains
 	# from walk-over pickups (and leech/shrine healing) are unmistakable.
@@ -899,6 +921,14 @@ func trigger_heal_feedback(amount: float) -> void:
 	refresh_portrait()
 
 
+## Flashes a brief hitmarker over the crosshair when a player hit lands.
+func trigger_hitmarker() -> void:
+	hitmarker_timer = 0.35
+	if hitmarker_label != null:
+		hitmarker_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		hitmarker_label.visible = true
+
+
 func _sync_modal_backdrop() -> void:
 	if modal_backdrop == null:
 		return
@@ -1125,6 +1155,13 @@ func _process(delta: float) -> void:
 			if heal_timer <= 0.0:
 				heal_label.visible = false
 				heal_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	if hitmarker_timer > 0.0:
+		hitmarker_timer -= delta
+		if hitmarker_label != null:
+			hitmarker_label.modulate.a = clampf(hitmarker_timer / 0.35, 0.0, 1.0)
+			if hitmarker_timer <= 0.0:
+				hitmarker_label.visible = false
+				hitmarker_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	if banner_timer > 0.0:
 		banner_timer -= delta
 		if banner_timer <= 0.0 and banner_label != null:

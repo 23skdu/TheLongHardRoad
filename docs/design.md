@@ -213,6 +213,7 @@ labyrinth across all **18 levels** (Sets 1, 2, and 3):
 - Enemies are demonic inhabitants of Hell, themed to the flame/skull aesthetic.
 - Killed enemies and bosses play a death animation (fall, spin, limb flail,
   sink, and shrink) instead of vanishing instantly; bosses fall slower.
+- Landed player hits flash a brief crosshair hitmarker on the HUD.
 - Damage scales with real reclaimed limbs replacing ghost limbs.
 
 ## 7. Clues and Lore

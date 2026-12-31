@@ -1020,13 +1020,19 @@ func _physics_process(delta: float) -> void:
 
 	var wall_fn := Callable(self, "is_world_point_wall")
 	if Input.is_action_just_pressed("attack"):
-		player.perform_attack(live_targets, "", wall_fn)
+		var atk_res: Dictionary = player.perform_attack(live_targets, "", wall_fn)
+		if int(atk_res.get("hits", 0)) > 0 and hud != null and hud.has_method("trigger_hitmarker"):
+			hud.trigger_hitmarker()
 		_hud_dirty = true
 	elif Input.is_action_just_pressed("alt_attack"):
-		player.perform_attack(live_targets, "kick", wall_fn)
+		var kick_res: Dictionary = player.perform_attack(live_targets, "kick", wall_fn)
+		if int(kick_res.get("hits", 0)) > 0 and hud != null and hud.has_method("trigger_hitmarker"):
+			hud.trigger_hitmarker()
 		_hud_dirty = true
 	elif InputMap.has_action("left_ability") and Input.is_action_just_pressed("left_ability"):
-		player.perform_left_hand_attack(live_targets, wall_fn)
+		var left_res: Dictionary = player.perform_left_hand_attack(live_targets, wall_fn)
+		if int(left_res.get("hits", 0)) > 0 and hud != null and hud.has_method("trigger_hitmarker"):
+			hud.trigger_hitmarker()
 		_hud_dirty = true
 
 	if projectile_pool != null and projectile_pool.active_count() > 0:

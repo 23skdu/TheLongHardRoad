@@ -71,7 +71,7 @@ tests and committed separately; this roadmap commit is pushed first.
   in Sets 2-3 (`Pickup.Type.ARMOR`), left in place at full armor.
 - [x] **Step 6 — Pickup magnetism:** nearby uncollected pickups drift
   toward the player within 4m, reinforcing walk-over collection.
-- [ ] **Step 7 — Hitmarker:** a brief crosshair hitmarker flashes on HUD
+- [x] **Step 7 — Hitmarker:** a brief crosshair hitmarker flashes on HUD
   whenever a player attack lands (`HudOverlay.trigger_hitmarker()`).
 - [ ] **Step 8 — Minimap markers:** exit portal (purple) and checkpoint
   (cyan) markers drawn on the live minimap alongside player and boss.

@@ -67,6 +67,13 @@ func test_hud_updates_vitals_portrait_dialogue_vision_and_cached_minimap() -> vo
 	assert_false(hud.heal_label.visible)
 	assert_almost_eq(hud.heal_flash_alpha, 0.0, 0.001)
 	assert_lt(hud.heal_timer, 0.0)
+	hud.trigger_hitmarker()
+	assert_true(hud.hitmarker_label.visible)
+	assert_eq(hud.hitmarker_label.text, "X")
+	assert_gt(hud.hitmarker_timer, 0.0)
+	hud._process(1.0)
+	assert_false(hud.hitmarker_label.visible)
+	assert_lte(hud.hitmarker_timer, 0.0)
 
 
 func test_modals_accessibility_and_settings_sliders() -> void:
