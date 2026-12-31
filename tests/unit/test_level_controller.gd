@@ -317,6 +317,19 @@ func test_pickup_magnetism_drifts_nearby_health_toward_player() -> void:
 	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
 
 
+func test_focus_loss_auto_pauses_game() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	assert_true(gm.game_state.is_playing())
+	level._notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	assert_false(gm.game_state.is_playing())
+	assert_true(level.hud.pause_panel.visible)
+	# A second focus-out while already paused is a no-op.
+	level._notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	assert_false(gm.game_state.is_playing())
+	level._pause_game()
+	assert_true(level.hud.pause_panel.visible)
+
+
 func test_separate_enemies_pushes_overlapping_enemies_apart() -> void:
 	assert_true(level.build_level(1, 1, gm, audio, null))
 	assert_gte(level.enemies.size(), 2)

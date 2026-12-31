@@ -77,7 +77,7 @@ tests and committed separately; this roadmap commit is pushed first.
   (cyan) markers drawn on the live minimap alongside player and boss.
 - [x] **Step 9 — Low-health heartbeat:** below 25% HP the screen-edge
   vignette pulses like a heartbeat until healed above the threshold.
-- [ ] **Step 10 — Auto-pause on focus loss:** losing window focus during
+- [x] **Step 10 — Auto-pause on focus loss:** losing window focus during
   play opens the pause menu, matching the Esc pause path.
 
 ## Recent Updates (2026-12-09)

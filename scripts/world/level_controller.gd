@@ -969,6 +969,23 @@ func _on_screenshot_requested() -> void:
 	take_screenshot()
 
 
+## Shared pause path for the Esc key and window focus loss.
+func _pause_game() -> void:
+	if gm_ref != null and gm_ref.game_state != null and gm_ref.game_state.is_playing():
+		gm_ref.game_state.transition(GameState.State.PAUSED)
+	if player != null and player.has_method("set_mouse_captured"):
+		player.set_mouse_captured(false)
+	if hud != null:
+		hud.toggle_pause(true)
+
+
+## Losing window focus (tab switch, alt-tab) during play opens pause,
+## instead of leaving the game running unfocused in the background.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and player != null and gm_ref != null and gm_ref.game_state != null and gm_ref.game_state.is_playing():
+		_pause_game()
+
+
 func _refresh_hud() -> void:
 	if hud == null:
 		return
@@ -998,10 +1015,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause"):
 		if gm_ref != null and gm_ref.game_state != null:
 			if gm_ref.game_state.is_playing():
-				gm_ref.game_state.transition(GameState.State.PAUSED)
-				player.set_mouse_captured(false)
-				if hud != null:
-					hud.toggle_pause(true)
+				_pause_game()
 			elif gm_ref.game_state.state == GameState.State.PAUSED:
 				gm_ref.game_state.transition(GameState.State.PLAYING)
 				player.set_mouse_captured(true)
