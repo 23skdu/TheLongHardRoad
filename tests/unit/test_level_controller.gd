@@ -269,6 +269,23 @@ func test_level2_arena_health_and_full_heal_on_boss_defeat() -> void:
 	assert_true(level.hud.banner_label.text.contains("Fully healed"))
 
 
+func test_separate_enemies_pushes_overlapping_enemies_apart() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	assert_gte(level.enemies.size(), 2)
+	var e0: Node3D = level.enemies[0]
+	var e1: Node3D = level.enemies[1]
+	var pos0: Vector3 = e0.position
+	var pos1: Vector3 = e1.position
+	e0.position = e1.position
+	assert_gt(level.separate_enemies(), 0)
+	var apart: float = e0.global_position.distance_to(e1.global_position)
+	assert_gte(apart, 1.19)
+	# Restoring the distinct spawn cells leaves nothing overlapping.
+	e0.position = pos0
+	e1.position = pos1
+	assert_eq(level.separate_enemies(), 0)
+
+
 func test_walkover_clues_and_checkpoint_without_interact() -> void:
 	assert_true(level.build_level(1, 1, gm, audio, null))
 	assert_eq(level.collect_nearby_clues(Vector3(99999.0, 0.0, 99999.0)), 0)

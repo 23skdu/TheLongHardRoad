@@ -607,6 +607,36 @@ func all_targets() -> Array:
 	return live_targets
 
 
+## Pushes overlapping live enemies apart so packs never stack on one cell.
+## Returns how many overlapping pairs were separated this call.
+func separate_enemies(min_dist_sq: float = 1.44) -> int:
+	var moved := 0
+	var alive_nodes: Array = []
+	for e in enemies:
+		if e != null and is_instance_valid(e) and e.is_alive():
+			alive_nodes.append(e)
+	var min_dist := sqrt(maxf(min_dist_sq, 0.0))
+	for i in range(alive_nodes.size()):
+		for j in range(i + 1, alive_nodes.size()):
+			var a: Node3D = alive_nodes[i]
+			var b: Node3D = alive_nodes[j]
+			var delta := b.global_position - a.global_position
+			delta.y = 0.0
+			var dist_sq := delta.length_squared()
+			if dist_sq >= min_dist_sq:
+				continue
+			var dir := delta.normalized() if dist_sq > 0.0001 else Vector3.RIGHT
+			var push := dir * ((min_dist - sqrt(dist_sq)) * 0.5)
+			var new_a := a.global_position - push
+			var new_b := b.global_position + push
+			if not is_world_point_wall(new_a):
+				a.global_position = new_a
+			if not is_world_point_wall(new_b):
+				b.global_position = new_b
+			moved += 1
+	return moved
+
+
 ## Collects the first uncollected lore clue within walk-over range.
 ## Called every physics frame so players only have to pass over a clue
 ## plaque, and from interact_nearby() as an immediate fallback.
@@ -984,6 +1014,7 @@ func _physics_process(delta: float) -> void:
 			var intent: String = e.step_actor(ppos, delta, player, maze_data, CELL_SIZE, los)
 			if intent == "chase" or intent == "attack":
 				active_combat = true
+	separate_enemies()
 
 	if boss_actor != null and is_instance_valid(boss_actor) and boss_actor.is_alive():
 		var b_dist_sq: float = ppos.distance_squared_to(boss_actor.position)
