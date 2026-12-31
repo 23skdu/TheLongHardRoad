@@ -4,7 +4,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 This document tracks all completed work, gap analyses, and planned visual
 upgrades. Completed Milestones 0-18 and `v1.1.0` are verified with `make check`
-(261 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
+(262 tests, 0 orphans, 0 exit leaks, 100% script/function/fuzz/Python coverage,
 plus runtime GDScript line and branch coverage).
 
 ## Status
@@ -34,6 +34,10 @@ plus runtime GDScript line and branch coverage).
 
 ## Recent Updates (2026-12-31)
 
+- More health draughts: denser pickup spawns, health-heavy Set 1 mazes, and
+  two extra arena draughts on Level 2.
+- Defeating any boss fully restores health and permanently grants +10 max
+  health and +10 max armor rating per boss (persisted in saves).
 - Characters no longer need to pick items up with `E`: health boosts, ammo,
   coin/relic drops, lore clues, and checkpoints all trigger on walk-over
   (`collect_nearby_*()` / `check_checkpoint()` in `LevelController`); only the
@@ -42,6 +46,39 @@ plus runtime GDScript line and branch coverage).
   "Health restored" banner, and a `heal_pickup` chime
   (`HudOverlay.trigger_heal_feedback()`, `heal_flash` shader uniform).
 - Health pickups passed over at full health stay in place until needed.
+
+## Improvement Roadmap (2026-12-31) — 10 Steps
+
+Deep analysis of the game and code: no TODO debt remains; the largest
+files are `hud_overlay.gd` (1144 lines) and `level_controller.gd` (1010
+lines), and every core system (192+ unit tests, fuzz gates, 92% GDScript
+line coverage) is in place. The remaining gains are game feel and
+readability: kills currently vanish instantly, hits give little feedback,
+enemies can stack on one cell, the minimap hides the exit, and healing is
+the only pickup with a strong signal. Each step below is implemented with
+tests and committed separately; this roadmap commit is pushed first.
+
+- [ ] **Step 1 — Death animations:** killed ghosts, demons, and bosses
+  fall, spin, flail, sink, and shrink over ~0.85s (1.3s for bosses)
+  instead of vanishing instantly (`EnemyActor._start_death_animation()`).
+- [ ] **Step 2 — Hit reaction:** non-lethal damage punches the target's
+  scale/rig briefly so every landed hit reads clearly.
+- [ ] **Step 3 — Boss enrage visual:** entering Phase II triggers a 1s
+  boss pulse (accent spin + rig flare), not just a banner and roar.
+- [ ] **Step 4 — Enemy separation:** `LevelController.separate_enemies()`
+  pushes overlapping enemies apart so packs never occupy one cell.
+- [ ] **Step 5 — Armor pickups:** blue walk-over pickups restore 20 armor
+  in Sets 2-3 (`Pickup.Type.ARMOR`), left in place at full armor.
+- [ ] **Step 6 — Pickup magnetism:** nearby uncollected pickups drift
+  toward the player within 4m, reinforcing walk-over collection.
+- [ ] **Step 7 — Hitmarker:** a brief crosshair hitmarker flashes on HUD
+  whenever a player attack lands (`HudOverlay.trigger_hitmarker()`).
+- [ ] **Step 8 — Minimap markers:** exit portal (purple) and checkpoint
+  (cyan) markers drawn on the live minimap alongside player and boss.
+- [ ] **Step 9 — Low-health heartbeat:** below 25% HP the screen-edge
+  vignette pulses like a heartbeat until healed above the threshold.
+- [ ] **Step 10 — Auto-pause on focus loss:** losing window focus during
+  play opens the pause menu, matching the Esc pause path.
 
 ## Recent Updates (2026-12-09)
 

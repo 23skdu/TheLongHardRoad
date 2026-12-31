@@ -174,9 +174,12 @@ throughout every maze; green means ammunition, yellow means healing. A health
 pickup passed over at full health is left in place for later. Gaining health
 is made obvious with a green heal flash across the screen edges, a floating
 `+N HP` label under the crosshair, a "Health restored" banner for pickups,
-and a distinct heal chime. Defeating the level boss immediately advances to
-the next level (unless a Set 3 passage toll still needs to be paid at the
-exit portal).
+and a distinct heal chime. Set 1 mazes spawn mostly health draughts (Level 2
+adds two extra draughts flanking its boss arena), and defeating the level
+boss immediately advances to the next level (unless a Set 3 passage toll
+still needs to be paid at the exit portal). Every boss kill fully restores
+health and permanently grants +10 maximum health and +10 maximum armor
+rating (saved with the campaign).
 
 ## 5.7 Zagreus — The Flaming Cat of Hell
 
