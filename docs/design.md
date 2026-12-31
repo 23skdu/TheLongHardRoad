@@ -208,6 +208,8 @@ labyrinth across all **18 levels** (Sets 1, 2, and 3):
 - Weapons and abilities are tied to the arms the player has reclaimed, so the
   arsenal grows with progression.
 - Enemies are demonic inhabitants of Hell, themed to the flame/skull aesthetic.
+- Killed enemies and bosses play a death animation (fall, spin, limb flail,
+  sink, and shrink) instead of vanishing instantly; bosses fall slower.
 - Damage scales with real reclaimed limbs replacing ghost limbs.
 
 ## 7. Clues and Lore

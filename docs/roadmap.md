@@ -58,7 +58,7 @@ enemies can stack on one cell, the minimap hides the exit, and healing is
 the only pickup with a strong signal. Each step below is implemented with
 tests and committed separately; this roadmap commit is pushed first.
 
-- [ ] **Step 1 — Death animations:** killed ghosts, demons, and bosses
+- [x] **Step 1 — Death animations:** killed ghosts, demons, and bosses
   fall, spin, flail, sink, and shrink over ~0.85s (1.3s for bosses)
   instead of vanishing instantly (`EnemyActor._start_death_animation()`).
 - [ ] **Step 2 — Hit reaction:** non-lethal damage punches the target's

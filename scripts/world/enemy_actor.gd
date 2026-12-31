@@ -29,6 +29,13 @@ var auto_credit_loot: bool = true
 var _cached_bfs_from: Vector2i = Vector2i(-1, -1)
 var _cached_bfs_to: Vector2i = Vector2i(-1, -1)
 var _cached_bfs_next: Vector2i = Vector2i(-1, -1)
+var death_anim_active: bool = false
+var death_anim_time: float = 0.0
+var death_anim_duration: float = 0.85
+var _death_start_pos: Vector3 = Vector3.ZERO
+var _death_start_rot: Vector3 = Vector3.ZERO
+var _death_start_scale: Vector3 = Vector3.ONE
+var _death_spin: float = 2.2
 
 
 func _ready() -> void:
@@ -107,7 +114,7 @@ func receive_damage(amount: float, gm: Object = null) -> Dictionary:
 				"boss_name": boss_model.boss_name,
 				"defeat_line": boss_model.defeat_line,
 			}
-			_hide_on_death()
+			_start_death_animation()
 			boss_defeated.emit(self, reward)
 			return {"alive": false, "reward": reward, "coin": 0}
 		return {"alive": true, "reward": {}, "coin": 0}
@@ -119,7 +126,7 @@ func receive_damage(amount: float, gm: Object = null) -> Dictionary:
 			if auto_credit_loot and gm != null:
 				var coin_pickup := Pickup.new(Pickup.Type.COIN, coin_val)
 				coin_pickup.apply_to(gm)
-			_hide_on_death()
+			_start_death_animation()
 			enemy_defeated.emit(self, coin_val)
 			return {"alive": false, "reward": {}, "coin": coin_val}
 	return {"alive": true, "reward": {}, "coin": 0}
@@ -530,7 +537,53 @@ func _build_boss_visual(set_num: int, level_num: int) -> void:
 				_add_ghost_part(ghost_rig, "CleaverL", HellMaterials.get_cached_box_mesh(Vector3(0.12, 0.96, 0.28)), glow_mat, Vector3(-0.62, 1.56, 0.56), Vector3(0.26, 0.0, 0.12))
 
 
+## Starts the death animation on a kill: the corpse falls flat while
+## spinning, the rig flails, then it sinks and shrinks away before hiding.
+## Bosses get a longer, slower fall. The collider disables immediately so
+## the corpse can never block movement or be targeted again.
+func _start_death_animation() -> void:
+	if death_anim_active:
+		return
+	death_anim_active = true
+	death_anim_time = 0.0
+	death_anim_duration = 1.3 if is_boss_actor else 0.85
+	_death_spin = 1.1 if is_boss_actor else 2.2
+	_death_start_pos = global_position
+	_death_start_rot = rotation
+	_death_start_scale = scale
+	var col := get_node_or_null("Collider") as CollisionShape3D
+	if col != null:
+		col.disabled = true
+
+
+func _apply_death_animation(delta: float) -> void:
+	var t := clampf(death_anim_time / maxf(0.01, death_anim_duration), 0.0, 1.0)
+	var fall := t * t * (3.0 - 2.0 * t)
+	rotation = Vector3(
+		_death_start_rot.x - fall * PI * 0.5,
+		_death_start_rot.y + fall * _death_spin,
+		_death_start_rot.z
+	)
+	global_position = _death_start_pos + Vector3(0.0, -fall * (0.35 if is_boss_actor else 0.6), 0.0)
+	scale = _death_start_scale * (1.0 - 0.6 * smoothstep(0.55, 1.0, t))
+	if ghost_rig != null and is_instance_valid(ghost_rig):
+		ghost_rig.rotation.z = sin(death_anim_time * 16.0) * 0.22 * (1.0 - t)
+		ghost_rig.rotation.x = sin(death_anim_time * 11.0) * 0.15 * (1.0 - t)
+		ghost_rig.position.y = absf(sin(death_anim_time * 9.0)) * 0.08 * (1.0 - t)
+	if accent_mesh != null and is_instance_valid(accent_mesh):
+		accent_mesh.rotate_y(maxf(0.0, delta) * 9.0)
+
+
+func _process(delta: float) -> void:
+	if death_anim_active:
+		death_anim_time += maxf(0.0, delta)
+		_apply_death_animation(delta)
+		if death_anim_time >= death_anim_duration:
+			_hide_on_death()
+
+
 func _hide_on_death() -> void:
+	death_anim_active = false
 	visible = false
 	var col := get_node_or_null("Collider") as CollisionShape3D
 	if col != null:
