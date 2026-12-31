@@ -36,6 +36,8 @@ var _death_start_pos: Vector3 = Vector3.ZERO
 var _death_start_rot: Vector3 = Vector3.ZERO
 var _death_start_scale: Vector3 = Vector3.ONE
 var _death_spin: float = 2.2
+var hit_react_timer: float = 0.0
+var _hit_base_scale: Vector3 = Vector3.ONE
 
 
 func _ready() -> void:
@@ -117,6 +119,7 @@ func receive_damage(amount: float, gm: Object = null) -> Dictionary:
 			_start_death_animation()
 			boss_defeated.emit(self, reward)
 			return {"alive": false, "reward": reward, "coin": 0}
+		_trigger_hit_reaction()
 		return {"alive": true, "reward": {}, "coin": 0}
 
 	if enemy_model != null:
@@ -129,6 +132,7 @@ func receive_damage(amount: float, gm: Object = null) -> Dictionary:
 			_start_death_animation()
 			enemy_defeated.emit(self, coin_val)
 			return {"alive": false, "reward": {}, "coin": coin_val}
+		_trigger_hit_reaction()
 	return {"alive": true, "reward": {}, "coin": 0}
 
 
@@ -580,6 +584,19 @@ func _process(delta: float) -> void:
 		_apply_death_animation(delta)
 		if death_anim_time >= death_anim_duration:
 			_hide_on_death()
+	elif hit_react_timer > 0.0:
+		hit_react_timer = maxf(0.0, hit_react_timer - maxf(0.0, delta))
+		var k := clampf(hit_react_timer / 0.18, 0.0, 1.0)
+		scale = _hit_base_scale * (1.0 + 0.22 * k)
+		if ghost_rig != null and is_instance_valid(ghost_rig):
+			ghost_rig.rotation.x = -0.35 * k
+
+
+## Brief scale/rig punch on non-lethal damage so landed hits read clearly.
+func _trigger_hit_reaction() -> void:
+	if hit_react_timer <= 0.0:
+		_hit_base_scale = scale
+	hit_react_timer = 0.18
 
 
 func _hide_on_death() -> void:

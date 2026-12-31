@@ -61,7 +61,7 @@ tests and committed separately; this roadmap commit is pushed first.
 - [x] **Step 1 — Death animations:** killed ghosts, demons, and bosses
   fall, spin, flail, sink, and shrink over ~0.85s (1.3s for bosses)
   instead of vanishing instantly (`EnemyActor._start_death_animation()`).
-- [ ] **Step 2 — Hit reaction:** non-lethal damage punches the target's
+- [x] **Step 2 — Hit reaction:** non-lethal damage punches the target's
   scale/rig briefly so every landed hit reads clearly.
 - [ ] **Step 3 — Boss enrage visual:** entering Phase II triggers a 1s
   boss pulse (accent spin + rig flare), not just a banner and roar.

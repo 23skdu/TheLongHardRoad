@@ -116,3 +116,22 @@ func test_enemy_and_boss_death_animations_fall_spin_and_hide() -> void:
 	boss._process(5.0)
 	assert_false(boss.death_anim_active)
 	assert_false(boss.visible)
+
+
+func test_enemy_hit_reaction_punches_and_recovers() -> void:
+	var gm := GameManagerScript.new()
+	add_child_autofree(gm)
+	var actor := EnemyActor.new()
+	add_child_autofree(actor)
+	actor.setup_enemy("ghost")
+	var res := actor.receive_damage(5.0, gm)
+	assert_true(bool(res["alive"]))
+	assert_true(actor.is_alive())
+	assert_gt(actor.hit_react_timer, 0.0)
+	actor._trigger_hit_reaction()
+	actor._process(0.09)
+	assert_gt(actor.scale.x, 1.0)
+	actor._process(1.0)
+	assert_almost_eq(actor.hit_react_timer, 0.0, 0.001)
+	assert_almost_eq(actor.scale.x, 1.0, 0.001)
+	assert_true(actor.is_alive())
