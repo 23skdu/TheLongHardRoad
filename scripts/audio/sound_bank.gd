@@ -22,6 +22,7 @@ const SFX_NAMES: Array[String] = [
 	"plasma",
 	"magic_spear",
 	"coin_pickup",
+	"heal_pickup",
 	"part_reclaim",
 	"clue_found",
 	"enemy_hit",
@@ -243,6 +244,8 @@ func _build_sfx(sfx_name: String) -> AudioStreamWAV:
 			return _synth_chord([440.0, 659.25, 880.0, 1318.5], 0.42)
 		"coin_pickup":
 			return _synth_chord([1046.5, 1567.98], 0.16)
+		"heal_pickup":
+			return _synth_chord([523.25, 659.25, 783.99, 1046.5], 0.30)
 		"part_reclaim":
 			return _synth_chord([220.0, 329.63, 440.0, 659.25], 0.48)
 		"clue_found":

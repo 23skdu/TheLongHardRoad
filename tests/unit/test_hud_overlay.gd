@@ -54,6 +54,19 @@ func test_hud_updates_vitals_portrait_dialogue_vision_and_cached_minimap() -> vo
 	assert_true(hud.vision_panel.visible)
 	hud.trigger_damage_flash(0.9)
 	assert_almost_eq(hud.damage_flash_alpha, 0.9, 0.001)
+	hud.trigger_heal_feedback(25.0)
+	assert_almost_eq(hud.heal_flash_alpha, 0.8, 0.001)
+	assert_almost_eq(hud.heal_amount_shown, 25.0, 0.001)
+	assert_true(hud.heal_label.visible)
+	assert_eq(hud.heal_label.text, "+25 HP")
+	hud.trigger_heal_feedback(0.0)
+	assert_eq(hud.heal_label.text, "+25 HP")
+	hud.trigger_heal_feedback(-5.0)
+	assert_eq(hud.heal_label.text, "+25 HP")
+	hud._process(2.0)
+	assert_false(hud.heal_label.visible)
+	assert_almost_eq(hud.heal_flash_alpha, 0.0, 0.001)
+	assert_lt(hud.heal_timer, 0.0)
 
 
 func test_modals_accessibility_and_settings_sliders() -> void:

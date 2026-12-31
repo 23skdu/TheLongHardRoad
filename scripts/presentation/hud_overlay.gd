@@ -41,6 +41,7 @@ var boss_box: VBoxContainer = null
 var boss_bar: ProgressBar = null
 var boss_label: Label = null
 var banner_label: Label = null
+var heal_label: Label = null
 var dialogue_panel: PanelContainer = null
 var dialogue_label: Label = null
 var vision_panel: PanelContainer = null
@@ -74,6 +75,9 @@ var text_scale_factor: float = 1.0
 
 static var _roman_border_tex_cache: ImageTexture = null
 var damage_flash_alpha: float = 0.0
+var heal_flash_alpha: float = 0.0
+var heal_timer: float = 0.0
+var heal_amount_shown: float = 0.0
 var banner_timer: float = 0.0
 var dialogue_timer: float = 0.0
 var vision_timer: float = 0.0
@@ -263,6 +267,25 @@ func build_ui() -> void:
 	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_control.add_child(crosshair)
+
+	# Floating "+HP" heal feedback just below the crosshair so health gains
+	# from walk-over pickups (and leech/shrine healing) are unmistakable.
+	heal_label = _make_label("HealLabel", "")
+	heal_label.anchor_left = 0.5
+	heal_label.anchor_right = 0.5
+	heal_label.anchor_top = 0.5
+	heal_label.anchor_bottom = 0.5
+	heal_label.offset_left = -160.0
+	heal_label.offset_top = 18.0
+	heal_label.offset_right = 160.0
+	heal_label.offset_bottom = 58.0
+	heal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heal_label.add_theme_font_size_override("font_size", 30)
+	heal_label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.45))
+	heal_label.visible = false
+	heal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_control.add_child(heal_label)
 
 	# Live Minimap anchored top-right so it never collides across resolutions.
 	minimap_panel = Control.new()
@@ -856,6 +879,26 @@ func trigger_damage_flash(strength: float = 0.85) -> void:
 		haze_mat.set_shader_parameter("damage_flash", damage_flash_alpha)
 
 
+## Makes a health gain unmistakable: green heal flash on the heat-haze
+## overlay, a floating "+N HP" label under the crosshair, and a refreshed
+## protagonist portrait. Non-positive amounts are ignored.
+func trigger_heal_feedback(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	heal_amount_shown = amount
+	heal_flash_alpha = clampf(0.55 + amount / 100.0, 0.55, 1.0)
+	heal_timer = 1.6
+	if haze_mat != null:
+		haze_mat.set_shader_parameter("heal_flash", heal_flash_alpha)
+	if heal_label != null:
+		heal_label.text = "+%d HP" % int(round(amount))
+		var col := Color(1.0, 0.82, 0.20) if colorblind_enabled else Color(0.35, 1.0, 0.45)
+		heal_label.add_theme_color_override("font_color", col)
+		heal_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		heal_label.visible = true
+	refresh_portrait()
+
+
 func _sync_modal_backdrop() -> void:
 	if modal_backdrop == null:
 		return
@@ -1071,6 +1114,17 @@ func _process(delta: float) -> void:
 		damage_flash_alpha = maxf(0.0, damage_flash_alpha - delta * 2.2)
 		if haze_mat != null:
 			haze_mat.set_shader_parameter("damage_flash", damage_flash_alpha)
+	if heal_flash_alpha > 0.0:
+		heal_flash_alpha = maxf(0.0, heal_flash_alpha - delta * 1.4)
+		if haze_mat != null:
+			haze_mat.set_shader_parameter("heal_flash", heal_flash_alpha)
+	if heal_timer > 0.0:
+		heal_timer -= delta
+		if heal_label != null:
+			heal_label.modulate.a = clampf(heal_timer, 0.0, 1.0)
+			if heal_timer <= 0.0:
+				heal_label.visible = false
+				heal_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	if banner_timer > 0.0:
 		banner_timer -= delta
 		if banner_timer <= 0.0 and banner_label != null:

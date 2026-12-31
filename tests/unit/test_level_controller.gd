@@ -212,6 +212,16 @@ func test_walkover_pickups_heal_without_interact() -> void:
 	level._physics_process(0.016)
 	assert_true(bool(health_marker["collected"]))
 	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
+	# Health gain must be obvious: floating "+HP" label, banner, and heal flash.
+	assert_true(level.hud.heal_label.visible)
+	assert_eq(level.hud.heal_label.text, "+25 HP")
+	assert_true(level.hud.banner_label.text.contains("+25 HP"))
+	assert_gt(level.hud.heal_flash_alpha, 0.0)
+	assert_eq(level._current_health(), 75.0)
+	level._show_heal_feedback(10.0)
+	assert_eq(level.hud.heal_label.text, "+10 HP")
+	level._show_heal_feedback(0.0)
+	assert_eq(level.hud.heal_label.text, "+10 HP")
 	assert_eq(level.collect_nearby_pickups(health_marker["pos"]), 0)
 
 
@@ -233,3 +243,44 @@ func test_defeating_boss_automatically_advances_to_next_level() -> void:
 	assert_eq(gm.current_level, 2)
 	assert_eq(level.try_exit_level(), "res://scenes/set1_level2.tscn")
 	assert_eq(switcher.call_count, 1)
+
+
+func test_walkover_clues_and_checkpoint_without_interact() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	assert_eq(level.collect_nearby_clues(Vector3(99999.0, 0.0, 99999.0)), 0)
+	assert_false(level.check_checkpoint(Vector3(99999.0, 0.0, 99999.0)))
+	var clue_marker: Dictionary = level.clue_markers[0]
+	level.player.position = clue_marker["pos"]
+	level._physics_process(0.016)
+	assert_true(bool(clue_marker["collected"]))
+	assert_eq(gm.clues.size(), 1)
+	assert_eq(level.collect_nearby_clues(clue_marker["pos"]), 0)
+	level.player.position = level.checkpoint_pos
+	level._physics_process(0.016)
+	assert_true(level.checkpoint_triggered)
+	assert_false(level.check_checkpoint(level.checkpoint_pos))
+
+
+func test_health_pickup_left_in_place_at_full_health() -> void:
+	assert_true(level.build_level(1, 1, gm, audio, null))
+	var health_marker: Dictionary = {}
+	for pm in level.pickup_markers:
+		if pm["pickup"].type == Pickup.Type.HEALTH:
+			health_marker = pm
+			break
+	assert_false(health_marker.is_empty(), "Level must spawn at least one health pickup")
+	gm.vitals.health = gm.vitals.max_health
+	assert_true(level._health_is_full())
+	assert_almost_eq(level._current_health(), gm.vitals.max_health, 0.001)
+	level.player.position = health_marker["pos"]
+	level._physics_process(0.016)
+	assert_false(bool(health_marker["collected"]))
+	assert_almost_eq(gm.vitals.health, gm.vitals.max_health, 0.001)
+	assert_false(level.hud.heal_label.visible)
+	# Once hurt, passing over the same draught consumes it and shows feedback.
+	gm.vitals.health = 50.0
+	assert_false(level._health_is_full())
+	assert_eq(level.collect_nearby_pickups(health_marker["pos"]), 1)
+	assert_true(bool(health_marker["collected"]))
+	assert_almost_eq(gm.vitals.health, 75.0, 0.01)
+	assert_eq(level.hud.heal_label.text, "+25 HP")

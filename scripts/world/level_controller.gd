@@ -500,19 +500,56 @@ func collect_nearby_drops(ppos: Vector3) -> int:
 
 func collect_nearby_pickups(ppos: Vector3, max_dist_sq: float = 6.25) -> int:
 	var count := 0
+	var total_gained := 0.0
 	for pm in pickup_markers:
-		if not bool(pm["collected"]) and ppos.distance_squared_to(pm["pos"]) <= max_dist_sq:
-			pm["collected"] = true
-			if pm["node"] != null and is_instance_valid(pm["node"]):
-				pm["node"].visible = false
-			pm["pickup"].apply_to(gm_ref)
+		if bool(pm["collected"]) or ppos.distance_squared_to(pm["pos"]) > max_dist_sq:
+			continue
+		var pickup: RefCounted = pm["pickup"]
+		var is_health: bool = pickup != null and int(pickup.type) == Pickup.Type.HEALTH
+		if is_health and _health_is_full():
+			continue  # Leave the draught in place until health is actually missing.
+		var hp_before := _current_health()
+		pm["collected"] = true
+		if pm["node"] != null and is_instance_valid(pm["node"]):
+			pm["node"].visible = false
+		if pickup != null:
+			pickup.apply_to(gm_ref)
+		if is_health:
+			total_gained += maxf(0.0, _current_health() - hp_before)
 			if audio_ref != null and audio_ref.has_method("play_named_sfx"):
-				audio_ref.play_named_sfx("coin_pickup")
-			count += 1
+				audio_ref.play_named_sfx("heal_pickup")
+		elif audio_ref != null and audio_ref.has_method("play_named_sfx"):
+			audio_ref.play_named_sfx("coin_pickup")
+		count += 1
 	if count > 0:
 		_hud_dirty = true
 		_refresh_hud()
+	if total_gained > 0.0:
+		_show_heal_feedback(total_gained, true)
 	return count
+
+
+func _current_health() -> float:
+	if gm_ref != null and "vitals" in gm_ref and gm_ref.vitals != null:
+		return float(gm_ref.vitals.health)
+	return 0.0
+
+
+func _health_is_full() -> bool:
+	if gm_ref != null and "vitals" in gm_ref and gm_ref.vitals != null:
+		return float(gm_ref.vitals.health) >= float(gm_ref.vitals.max_health) - 0.001
+	return false
+
+
+## Surfaces a health gain through the HUD heal flash, floating "+HP" label,
+## and (for pickups) a banner, so walking over a health item is obvious.
+func _show_heal_feedback(gained: float, announce: bool = false) -> void:
+	if gained <= 0.0 or hud == null:
+		return
+	if hud.has_method("trigger_heal_feedback"):
+		hud.trigger_heal_feedback(gained)
+	if announce:
+		hud.show_banner("Health restored: +%d HP" % int(round(gained)), 2.5)
 
 
 func check_lava_hazard(ppos: Vector3, delta: float) -> bool:
@@ -552,15 +589,10 @@ func all_targets() -> Array:
 	return live_targets
 
 
-## Handles player interaction with clues, pickups, drops, checkpoints, shrine, toll, and exit.
-func interact_nearby() -> String:
-	if player == null:
-		return ""
-	var ppos: Vector3 = player.position
-
-	if collect_nearby_drops(ppos) > 0:
-		return "drop"
-
+## Collects the first uncollected lore clue within walk-over range.
+## Called every physics frame so players only have to pass over a clue
+## plaque, and from interact_nearby() as an immediate fallback.
+func collect_nearby_clues(ppos: Vector3) -> int:
 	for cm in clue_markers:
 		if not bool(cm["collected"]) and ppos.distance_squared_to(cm["pos"]) <= 10.24:
 			cm["collected"] = true
@@ -575,17 +607,40 @@ func interact_nearby() -> String:
 			if hud != null:
 				hud.show_banner("Clue Discovered: " + str(cm["text"]), 5.0)
 			_hud_dirty = true
-			return "clue"
+			return 1
+	return 0
+
+
+## Triggers the checkpoint autosave the first time the player passes over it.
+func check_checkpoint(ppos: Vector3) -> bool:
+	if checkpoint_triggered or ppos.distance_squared_to(checkpoint_pos) > 10.24:
+		return false
+	checkpoint_triggered = true
+	if gm_ref != null and gm_ref.has_method("save_to_slot"):
+		gm_ref.save_to_slot(0)
+	if hud != null:
+		hud.show_banner("Checkpoint reached — progress autosaved.")
+	return true
+
+
+## Handles player interaction with clues, pickups, drops, checkpoints, shrine, toll, and exit.
+## Health/ammo pickups, drops, clues, and checkpoints also trigger automatically
+## on walk-over each physics frame; only the shrine (and a locked exit) needs `E`.
+func interact_nearby() -> String:
+	if player == null:
+		return ""
+	var ppos: Vector3 = player.position
+
+	if collect_nearby_drops(ppos) > 0:
+		return "drop"
+
+	if collect_nearby_clues(ppos) > 0:
+		return "clue"
 
 	if collect_nearby_pickups(ppos, 9.0) > 0:
 		return "pickup"
 
-	if not checkpoint_triggered and ppos.distance_squared_to(checkpoint_pos) <= 10.24:
-		checkpoint_triggered = true
-		if gm_ref != null and gm_ref.has_method("save_to_slot"):
-			gm_ref.save_to_slot(0)
-		if hud != null:
-			hud.show_banner("Checkpoint reached — progress autosaved.")
+	if check_checkpoint(ppos):
 		return "checkpoint"
 
 	if has_shrine and ppos.distance_squared_to(shrine_pos) <= 11.56:
@@ -659,7 +714,9 @@ func _on_enemy_defeated(actor: Node, coin_value: int) -> void:
 			elif player != null and player.arsenal != null:
 				used_wid = str(player.arsenal.current_id)
 			if _is_melee_weapon(used_wid):
+				var hp_before_leech := _current_health()
 				gm_ref.vitals.heal(leech)
+				_show_heal_feedback(maxf(0.0, _current_health() - hp_before_leech))
 	if actor is Node3D:
 		spawn_world_drop("coin", (actor as Node3D).position, "%d coin(s)" % awarded_coins)
 	if telemetry != null:
@@ -770,11 +827,13 @@ func _on_main_menu_requested() -> void:
 
 
 func _on_upgrade_purchased(upgrade_id: String) -> void:
+	var hp_before_upgrade := _current_health()
 	if gm_ref != null and gm_ref.purchase_upgrade(upgrade_id):
 		if telemetry != null:
 			telemetry.record_upgrade(upgrade_id)
 		if audio_ref != null and audio_ref.has_method("play_named_sfx"):
-			audio_ref.play_named_sfx("coin_pickup")
+			audio_ref.play_named_sfx("heal_pickup" if upgrade_id == "heal_pack" else "coin_pickup")
+		_show_heal_feedback(maxf(0.0, _current_health() - hp_before_upgrade))
 		if hud != null:
 			hud.show_banner("Shrine blessing granted!", 2.5)
 	elif hud != null:
@@ -874,6 +933,8 @@ func _physics_process(delta: float) -> void:
 	var ppos: Vector3 = player.position
 	collect_nearby_drops(ppos)
 	collect_nearby_pickups(ppos)
+	collect_nearby_clues(ppos)
+	check_checkpoint(ppos)
 	check_lava_hazard(ppos, delta)
 	if zagreus != null and is_instance_valid(zagreus):
 		zagreus.step_cat(delta, ppos, audio_ref)
