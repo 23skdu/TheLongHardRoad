@@ -135,3 +135,23 @@ func test_enemy_hit_reaction_punches_and_recovers() -> void:
 	assert_almost_eq(actor.hit_react_timer, 0.0, 0.001)
 	assert_almost_eq(actor.scale.x, 1.0, 0.001)
 	assert_true(actor.is_alive())
+
+
+func test_boss_phase_change_triggers_enrage_pulse() -> void:
+	var gm := GameManagerScript.new()
+	add_child_autofree(gm)
+	var spec := CampaignData.get_level_spec(1, 1)
+	var boss := EnemyActor.new()
+	add_child_autofree(boss)
+	boss.setup_boss(spec["boss"], 1, 1)
+	assert_not_null(boss.ghost_rig)
+	var rig_base_x: float = boss.ghost_rig.scale.x
+	boss.receive_damage(boss.max_health_value() * 0.6, gm)
+	assert_true(boss.is_alive())
+	assert_gt(boss.boss_phase_pulse_timer, 0.0)
+	boss._trigger_boss_phase_pulse()
+	boss._process(0.1)
+	assert_gt(boss.ghost_rig.scale.x, rig_base_x)
+	boss._process(2.0)
+	assert_almost_eq(boss.boss_phase_pulse_timer, 0.0, 0.001)
+	assert_almost_eq(boss.ghost_rig.scale.x, rig_base_x, 0.001)

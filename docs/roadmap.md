@@ -63,7 +63,7 @@ tests and committed separately; this roadmap commit is pushed first.
   instead of vanishing instantly (`EnemyActor._start_death_animation()`).
 - [x] **Step 2 — Hit reaction:** non-lethal damage punches the target's
   scale/rig briefly so every landed hit reads clearly.
-- [ ] **Step 3 — Boss enrage visual:** entering Phase II triggers a 1s
+- [x] **Step 3 — Boss enrage visual:** entering Phase II triggers a 1s
   boss pulse (accent spin + rig flare), not just a banner and roar.
 - [ ] **Step 4 — Enemy separation:** `LevelController.separate_enemies()`
   pushes overlapping enemies apart so packs never occupy one cell.

@@ -38,6 +38,8 @@ var _death_start_scale: Vector3 = Vector3.ONE
 var _death_spin: float = 2.2
 var hit_react_timer: float = 0.0
 var _hit_base_scale: Vector3 = Vector3.ONE
+var boss_phase_pulse_timer: float = 0.0
+var _pulse_rig_base_scale: Vector3 = Vector3.ONE
 
 
 func _ready() -> void:
@@ -108,6 +110,7 @@ func receive_damage(amount: float, gm: Object = null) -> Dictionary:
 		var prev_phase: int = boss_model.current_phase()
 		boss_model.take_damage(dmg)
 		if boss_model.current_phase() != prev_phase:
+			_trigger_boss_phase_pulse()
 			boss_phase_changed.emit(self, boss_model.current_phase())
 		if boss_model.is_defeated():
 			var reward: Dictionary = boss_model.claim_reward(gm) if auto_credit_loot else {
@@ -584,12 +587,20 @@ func _process(delta: float) -> void:
 		_apply_death_animation(delta)
 		if death_anim_time >= death_anim_duration:
 			_hide_on_death()
-	elif hit_react_timer > 0.0:
-		hit_react_timer = maxf(0.0, hit_react_timer - maxf(0.0, delta))
-		var k := clampf(hit_react_timer / 0.18, 0.0, 1.0)
-		scale = _hit_base_scale * (1.0 + 0.22 * k)
-		if ghost_rig != null and is_instance_valid(ghost_rig):
-			ghost_rig.rotation.x = -0.35 * k
+	elif hit_react_timer > 0.0 or boss_phase_pulse_timer > 0.0:
+		if hit_react_timer > 0.0:
+			hit_react_timer = maxf(0.0, hit_react_timer - maxf(0.0, delta))
+			var hk := clampf(hit_react_timer / 0.18, 0.0, 1.0)
+			scale = _hit_base_scale * (1.0 + 0.22 * hk)
+			if ghost_rig != null and is_instance_valid(ghost_rig):
+				ghost_rig.rotation.x = -0.35 * hk
+		if boss_phase_pulse_timer > 0.0:
+			boss_phase_pulse_timer = maxf(0.0, boss_phase_pulse_timer - maxf(0.0, delta))
+			var pk := clampf(boss_phase_pulse_timer, 0.0, 1.0)
+			if accent_mesh != null and is_instance_valid(accent_mesh):
+				accent_mesh.rotate_y(maxf(0.0, delta) * 14.0)
+			if ghost_rig != null and is_instance_valid(ghost_rig):
+				ghost_rig.scale = _pulse_rig_base_scale * (1.0 + 0.25 * pk)
 
 
 ## Brief scale/rig punch on non-lethal damage so landed hits read clearly.
@@ -597,6 +608,14 @@ func _trigger_hit_reaction() -> void:
 	if hit_react_timer <= 0.0:
 		_hit_base_scale = scale
 	hit_react_timer = 0.18
+
+
+## One-second visual flare when a boss enrages into Phase II: the rig
+## swells while its glowing accent spins, on top of the roar/banner cues.
+func _trigger_boss_phase_pulse() -> void:
+	boss_phase_pulse_timer = 1.0
+	if ghost_rig != null and is_instance_valid(ghost_rig):
+		_pulse_rig_base_scale = ghost_rig.scale
 
 
 func _hide_on_death() -> void:
