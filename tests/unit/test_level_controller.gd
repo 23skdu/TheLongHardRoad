@@ -245,6 +245,30 @@ func test_defeating_boss_automatically_advances_to_next_level() -> void:
 	assert_eq(switcher.call_count, 1)
 
 
+func test_level2_arena_health_and_full_heal_on_boss_defeat() -> void:
+	assert_true(level.build_level(1, 2, gm, audio, null))
+	var health_count := 0
+	var arena_count := 0
+	for pm in level.pickup_markers:
+		if pm["pickup"].type == Pickup.Type.HEALTH:
+			health_count += 1
+			if str(pm["node"].name).begins_with("HealthPickup_Arena"):
+				arena_count += 1
+	assert_eq(arena_count, 2)
+	assert_gte(health_count, 6)
+	# Killing the boss fully heals and permanently raises max HP/armor by 10.
+	gm.vitals.health = 25.0
+	level.boss_actor.receive_damage(500.0, gm)
+	assert_true(level.exit_unlocked)
+	assert_eq(gm.bosses_defeated_count, 1)
+	assert_almost_eq(gm.boss_vitality_bonus(), 10.0, 0.001)
+	assert_almost_eq(gm.vitals.max_health, 110.0, 0.01)
+	assert_almost_eq(gm.vitals.max_armor, 110.0, 0.01)
+	assert_almost_eq(gm.vitals.health, gm.vitals.max_health, 0.01)
+	assert_eq(level.hud.heal_label.text, "+85 HP")
+	assert_true(level.hud.banner_label.text.contains("Fully healed"))
+
+
 func test_walkover_clues_and_checkpoint_without_interact() -> void:
 	assert_true(level.build_level(1, 1, gm, audio, null))
 	assert_eq(level.collect_nearby_clues(Vector3(99999.0, 0.0, 99999.0)), 0)

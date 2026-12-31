@@ -188,6 +188,12 @@ func test_boss_rewards_and_slot_save_load() -> void:
 	assert_eq(str(r12["reward_type"]), "magic_spear")
 	assert_true(gm.has_magic_spear)
 	gm.sync_vitals_with_progression()
+	# Three boss kills grant +10 max HP/armor each.
+	assert_eq(gm.bosses_defeated_count, 3)
+	assert_almost_eq(gm.boss_vitality_bonus(), 30.0, 0.001)
+	assert_eq(gm.vitals.max_health, 130.0)
+	# Armor: 100 base + 30 boss bonus + 12 Greaves/Boots equipment bonus.
+	assert_eq(gm.vitals.max_armor, 142.0)
 
 	var test_dir := "user://test_gm_saves"
 	assert_true(gm.save_to_slot(2, test_dir))
@@ -201,8 +207,11 @@ func test_boss_rewards_and_slot_save_load() -> void:
 
 func test_reset_clears_coins() -> void:
 	gm.add_coin(gm.Coin.GOLD)
+	gm.apply_boss_reward(1, 1)
 	gm.reset()
 	assert_eq(gm.coin_count(), 0)
+	assert_eq(gm.bosses_defeated_count, 0)
+	assert_almost_eq(gm.boss_vitality_bonus(), 0.0, 0.001)
 
 
 func test_past_life_relics_boss_rewards_bonuses_and_persistence() -> void:
@@ -221,7 +230,10 @@ func test_past_life_relics_boss_rewards_bonuses_and_persistence() -> void:
 
 	gm.apply_boss_reward(3, 3)
 	assert_true(gm.has_relic(PastLifeRelics.Relic.FAMILY_LOCKET))
-	assert_eq(gm.vitals.max_health, 125.0)
+	# 100 base + 25 relic HP + 30 (3 bosses x +10) boss bonus.
+	assert_eq(gm.vitals.max_health, 155.0)
+	assert_eq(gm.bosses_defeated_count, 3)
+	assert_almost_eq(gm.boss_vitality_bonus(), 30.0, 0.001)
 
 	gm.apply_boss_reward(3, 4)
 	assert_true(gm.has_relic(PastLifeRelics.Relic.TRIBUNAL_WRIT))
@@ -229,7 +241,8 @@ func test_past_life_relics_boss_rewards_bonuses_and_persistence() -> void:
 
 	gm.apply_boss_reward(3, 5)
 	assert_true(gm.has_relic(PastLifeRelics.Relic.ACQUITTAL_SEAL))
-	assert_eq(gm.vitals.max_armor, 125.0)
+	# 100 base + 25 relic armor + 50 (5 bosses x +10) boss bonus.
+	assert_eq(gm.vitals.max_armor, 175.0)
 
 	gm.apply_boss_reward(3, 6)
 	assert_true(gm.has_relic(PastLifeRelics.Relic.BROKEN_SHACKLES))
@@ -238,10 +251,14 @@ func test_past_life_relics_boss_rewards_bonuses_and_persistence() -> void:
 	assert_false(gm.reclaim_relic(PastLifeRelics.Relic.SIGNET_RING))
 
 	var snap: Dictionary = gm.to_dict()
+	assert_eq(int(snap["bosses_defeated_count"]), 6)
 	var clone = load("res://scripts/autoload/game_manager.gd").new()
 	clone.from_dict(snap)
 	assert_true(clone.all_relics_reclaimed())
-	assert_eq(clone.vitals.max_health, 125.0)
-	assert_eq(clone.vitals.max_armor, 125.0)
+	assert_eq(clone.bosses_defeated_count, 6)
+	assert_almost_eq(clone.boss_vitality_bonus(), 60.0, 0.001)
+	# 100 base + 25 relic + 60 (6 bosses x +10) boss bonus, restored from save.
+	assert_eq(clone.vitals.max_health, 185.0)
+	assert_eq(clone.vitals.max_armor, 185.0)
 	assert_almost_eq(clone.magic_spear.cooldown, 3.75, 0.001)
 	clone.free()

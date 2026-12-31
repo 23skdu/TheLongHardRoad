@@ -424,7 +424,10 @@ func _spawn_landmarks() -> void:
 	var pickup_cells: Array = maze_data.get("pickup_cells", [])
 	for i in range(pickup_cells.size()):
 		var pos := cell_to_world(pickup_cells[i])
-		if i % 2 == 1:
+		# Set 1 starts with only ghost limbs, so most pickups are health
+		# draughts; later sets split evenly between health and ammo.
+		var is_health := (i % 3 != 2) if set_number == 1 else (i % 2 == 1)
+		if is_health:
 			var node := _spawn_beacon("HealthPickup_%d" % i, pos, Color(1.0, 0.90, 0.20))
 			pickup_markers.append({
 				"pos": pos,
@@ -438,6 +441,21 @@ func _spawn_landmarks() -> void:
 			pickup_markers.append({
 				"pos": pos,
 				"pickup": Pickup.new(Pickup.Type.AMMO, {"type": ammo_t, "amount": 12}),
+				"collected": false,
+				"node": node,
+			})
+
+	# Level 2 (Set 1) gets two extra Soul Draughts flanking the boss arena so
+	# the player can top up right before the Warden fight.
+	if set_number == 1 and level_number == 2:
+		var boss_cell: Vector2i = maze_data["boss_cell"]
+		for j in range(2):
+			var offset := Vector2i(-2, 0) if j == 0 else Vector2i(0, -2)
+			var arena_pos := cell_to_world(boss_cell + offset)
+			var node := _spawn_beacon("HealthPickup_Arena_%d" % j, arena_pos, Color(1.0, 0.90, 0.20))
+			pickup_markers.append({
+				"pos": arena_pos,
+				"pickup": Pickup.new(Pickup.Type.HEALTH, 25.0),
 				"collected": false,
 				"node": node,
 			})
@@ -751,6 +769,14 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 			str(reward.get("reward_label", "")),
 			is_past_life
 		)
+	# Killing the boss fully restores health (to the new, higher cap), with the
+	# same obvious heal flash / "+HP" feedback as a health pickup.
+	var hp_before_full_heal := _current_health()
+	var full_heal_gained := 0.0
+	if gm_ref != null and gm_ref.vitals != null:
+		gm_ref.vitals.health = gm_ref.vitals.max_health
+		full_heal_gained = maxf(0.0, _current_health() - hp_before_full_heal)
+	_show_heal_feedback(full_heal_gained)
 	if player != null and player.has_method("refresh_view_model"):
 		player.refresh_view_model()
 	if audio_ref != null and audio_ref.has_method("play_named_sfx"):
@@ -775,6 +801,8 @@ func _on_boss_defeated(actor: Node, reward: Dictionary) -> void:
 			msg = "Past-Life Relic Recovered: %s! %s" % [str(reward.get("reward_label", "")), relic_clue if relic_clue != "" else mem]
 		else:
 			msg = "Reclaimed: %s! %s" % [str(reward.get("reward_label", "")), mem]
+		if full_heal_gained > 0.0:
+			msg += " Fully healed (+%d HP)!" % int(round(full_heal_gained))
 		hud.show_banner(msg, 7.0)
 		if str(reward.get("reward_type", "")) == "victory":
 			if player != null and player.has_method("set_mouse_captured"):

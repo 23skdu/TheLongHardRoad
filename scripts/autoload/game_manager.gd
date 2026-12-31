@@ -47,6 +47,11 @@ const BODY_PART_ORDER: Array[int] = [
 const LEVELS_PER_SET: int = LevelProgression.LEVELS_PER_SET
 const NUM_SETS: int = LevelProgression.NUM_SETS
 
+# Permanent vitality granted for every boss defeated. Killing a boss also
+# fully restores health (applied by LevelController when the boss falls).
+const BOSS_BONUS_HP_PER_BOSS: float = 10.0
+const BOSS_BONUS_ARMOR_PER_BOSS: float = 10.0
+
 # Coin economy (collected from defeated ghosts in Set 1 and demons in Sets 2-3).
 enum Coin {
 	COPPER = 1,
@@ -75,6 +80,7 @@ var coin_denominations: Dictionary = {
 var has_magic_spear: bool = false
 var damage_upgrade_level: int = 0
 var vitality_upgrade_level: int = 0
+var bosses_defeated_count: int = 0
 var paid_tolls: Array[String] = []
 var active_slot: int = 0
 
@@ -119,6 +125,7 @@ func reset() -> void:
 	has_magic_spear = false
 	damage_upgrade_level = 0
 	vitality_upgrade_level = 0
+	bosses_defeated_count = 0
 	paid_tolls.clear()
 	sync_vitals_with_progression()
 	state_changed.emit()
@@ -230,10 +237,12 @@ func sync_vitals_with_progression() -> void:
 	var torso_armor := 50.0 if has_part(BodyPart.TORSO) else 0.0
 	var equip_armor := equipment.armor_bonus()
 	var vit_hp := float(vitality_upgrade_level) * 20.0
+	var boss_hp := BOSS_BONUS_HP_PER_BOSS * float(bosses_defeated_count)
+	var boss_armor := BOSS_BONUS_ARMOR_PER_BOSS * float(bosses_defeated_count)
 	var relic_hp := relics.max_health_bonus()
 	var relic_armor := relics.max_armor_bonus()
-	vitals.max_health = 100.0 + torso_hp + vit_hp + relic_hp
-	vitals.max_armor = 100.0 + torso_armor + equip_armor + relic_armor
+	vitals.max_health = 100.0 + torso_hp + vit_hp + boss_hp + relic_hp
+	vitals.max_armor = 100.0 + torso_armor + equip_armor + boss_armor + relic_armor
 	vitals.health = minf(vitals.health, vitals.max_health)
 	vitals.armor = minf(vitals.armor, vitals.max_armor)
 	if magic_spear != null:
@@ -242,6 +251,11 @@ func sync_vitals_with_progression() -> void:
 
 func damage_upgrade_bonus() -> float:
 	return float(damage_upgrade_level) * 5.0
+
+
+## Cumulative max-health (and max-armor) bonus earned from defeated bosses.
+func boss_vitality_bonus() -> float:
+	return BOSS_BONUS_HP_PER_BOSS * float(bosses_defeated_count)
 
 
 ## Canonical boss-defeat reward pipeline: uses Pickup to grant Set 1 body parts,
@@ -296,6 +310,11 @@ func apply_boss_reward(set_num: int, level_num: int) -> Dictionary:
 	if memory != "":
 		add_clue(memory)
 
+	# Every boss kill permanently raises max health and max armor rating;
+	# LevelController additionally restores health to full on boss defeat.
+	bosses_defeated_count += 1
+	sync_vitals_with_progression()
+
 	var result := {
 		"set": set_num,
 		"level": level_num,
@@ -306,7 +325,9 @@ func apply_boss_reward(set_num: int, level_num: int) -> Dictionary:
 		"reward_relic": int(boss_spec.get("reward_relic", -1)),
 		"relic_clue": str(boss_spec.get("relic_clue", "")),
 		"memory_fragment": memory,
+		"bosses_defeated_count": bosses_defeated_count,
 	}
+	state_changed.emit()
 	reward_claimed.emit(result)
 	return result
 
@@ -410,6 +431,7 @@ func to_dict() -> Dictionary:
 		"armor": vitals.armor,
 		"damage_upgrade_level": damage_upgrade_level,
 		"vitality_upgrade_level": vitality_upgrade_level,
+		"bosses_defeated_count": bosses_defeated_count,
 		"paid_tolls": paid_tolls.duplicate(),
 		"set": progression.current_set,
 		"level": progression.current_level,
@@ -462,6 +484,7 @@ func from_dict(data: Dictionary) -> void:
 					ammo.add(t_id as Ammo.Type, maxi(0, int(ammo_data[k])))
 	damage_upgrade_level = maxi(0, int(data.get("damage_upgrade_level", 0)))
 	vitality_upgrade_level = maxi(0, int(data.get("vitality_upgrade_level", 0)))
+	bosses_defeated_count = maxi(0, int(data.get("bosses_defeated_count", 0)))
 	var tolls_data: Variant = data.get("paid_tolls", [])
 	if tolls_data is Array:
 		for tk in tolls_data:

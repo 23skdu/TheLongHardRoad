@@ -137,7 +137,7 @@ static func generate(set_num: int, level_num: int) -> Dictionary:
 			enemy_cells.append(picked)
 
 	var pickup_cells: Array[Vector2i] = []
-	var pickup_count := clampi(int(float(width + height) / 8.0), 4, 8)
+	var pickup_count := clampi(int(float(width + height) / 6.0), 6, 12)
 	for i in range(pickup_count):
 		var idx := clampi(int((float(i + 1) / float(pickup_count + 1)) * float(open_cells.size())), 0, maxi(0, open_cells.size() - 1))
 		var picked := _pick_unused(open_cells, idx, used)

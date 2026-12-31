@@ -180,7 +180,8 @@ func test_integration_set3_all_six_bosses_drop_past_life_relics_and_reveal_ident
 				level._on_enemy_defeated(null, 5)
 				assert_almost_eq(gm.vitals.armor, 26.0, 0.01)
 			3:
-				assert_almost_eq(gm.vitals.max_health, base_max_hp + 25.0, 0.01)
+				# Relic +25 HP plus 3 boss-kill bonuses (+10 each).
+				assert_almost_eq(gm.vitals.max_health, base_max_hp + 55.0, 0.01)
 				gm.vitals.health = 60.0
 				level.player.last_weapon_id = "gladius"
 				level._on_enemy_defeated(null, 5)
@@ -189,7 +190,8 @@ func test_integration_set3_all_six_bosses_drop_past_life_relics_and_reveal_ident
 				assert_almost_eq(arsenal.compute_damage("magic_spear", gm), base_spear_dmg + 10.0, 0.01)
 				assert_almost_eq(gm.magic_spear.cooldown, 3.75, 0.001)
 			5:
-				assert_almost_eq(gm.vitals.max_armor, base_max_armor + 25.0, 0.01)
+				# Relic +25 armor plus 5 boss-kill bonuses (+10 each).
+				assert_almost_eq(gm.vitals.max_armor, base_max_armor + 75.0, 0.01)
 				gm.vitals.armor = 0.0
 				gm.vitals.health = gm.vitals.max_health
 				assert_true(level.check_lava_hazard(level.lava_hazards[0], 1.0))
@@ -219,8 +221,9 @@ func test_integration_set3_all_six_bosses_drop_past_life_relics_and_reveal_ident
 	var reloaded := GameManagerScript.new()
 	assert_true(reloaded.load_from_slot(3, test_dir))
 	assert_true(reloaded.all_relics_reclaimed())
-	assert_almost_eq(reloaded.vitals.max_health, base_max_hp + 25.0, 0.01)
-	assert_almost_eq(reloaded.vitals.max_armor, base_max_armor + 25.0, 0.01)
+	# Relic +25 plus 6 boss-kill bonuses (+10 each) survive the save round-trip.
+	assert_almost_eq(reloaded.vitals.max_health, base_max_hp + 85.0, 0.01)
+	assert_almost_eq(reloaded.vitals.max_armor, base_max_armor + 85.0, 0.01)
 	assert_almost_eq(reloaded.magic_spear.cooldown, 3.75, 0.001)
 	for rid in PastLifeRelics.RELIC_ORDER:
 		assert_true(reloaded.has_clue(str(PastLifeRelics.get_spec(rid)["clue"])))
